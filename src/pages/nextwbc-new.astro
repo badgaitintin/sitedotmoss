@@ -9,12 +9,15 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>NextWBC Demo — sitedotmoss.vercel.app</title>
-    <meta name="description" content="NextWBC — Avian White Blood Cell Detection Demo (sitedotmoss.vercel.app)" />
+    <meta name="description" content="NextWBC — 6-Class Avian Blood Cell Detection Demo (sitedotmoss.vercel.app)" />
     <script is:inline src={ORT_SCRIPT_URL} defer></script>
   </head>
   <body>
+
+    <!-- DVD SCREENSAVER BOUNCING LOGO -->
+    <span class="dvd-logo" id="dvdLogo" aria-hidden="true">NextWBC</span>
 
     <!-- TOP-LEFT: BRAND -->
     <header class="corner top-left">
@@ -29,38 +32,42 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
       </ul>
     </nav>
 
-    <!-- BACKGROUND VENN: CIRCLE · SQUARE · TRIANGLE · CENTER CIRCLE -->
-    <div class="venn-bg" aria-hidden="true">
-      <svg class="venn-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-        <circle cx="450" cy="450" r="450" class="venn-shape" />
-        <rect x="70" y="70" width="760" height="760" class="venn-shape" />
-        <polygon points="1150,60 1550,790 750,790" class="venn-shape" />
-        <circle cx="800" cy="450" r="450" class="venn-shape" />
-      </svg>
-    </div>
-
     <!-- MAIN DEMO WORKSPACE -->
     <main class="demo-stage">
-      <!-- IDLE -->
-      <div class="stage-col" id="idleView">
-        <p class="kicker">graduation thesis · computer vision</p>
-        <h1 class="title">NextWBC</h1>
-        <p class="sub">YOLO26n · ONNX WASM — runs entirely in your browser.</p>
+      <!-- IDLE VIEW -->
+      <div class="stage-idle" id="idleView">
+        <p class="instruction">drop an avian blood smear image<br />or tap the sample below</p>
 
-        <label class="dropzone" id="wbcDropzone" for="wbcFileInput">
+        <label class="dropzone" id="wbcDropzone" for="wbcFileInput" aria-label="Upload blood smear image" title="drop blood smear image">
           <input type="file" id="wbcFileInput" accept="image/*" hidden />
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="17 8 12 3 7 8" />
             <line x1="12" y1="3" x2="12" y2="15" />
           </svg>
-          <span class="dz-title">drop blood smear image</span>
         </label>
 
-        <button type="button" class="sample-chip" id="sampleBtn">
-          <img src="/raptor_wbc_00001.jpeg" alt="Sample blood smear" />
-          <span>or try a sample</span>
+        <button type="button" class="sample-btn" id="sampleBtn" aria-label="Try a sample blood smear image">
+          <span class="sample-thumb">
+            <img src="/raptor_wbc_00001.jpeg" alt="" />
+          </span>
+          <span class="sample-label">try sample smear</span>
         </button>
+
+        <!-- 6 AVIAN BLOOD CELL CLASSES LEGEND -->
+        <div class="classes-block" aria-label="Supported 6 avian blood cell classes">
+          <span class="classes-heading">6 target cell classes</span>
+          <div class="classes-pills" id="idleClassesLegend">
+            <span class="legend-pill" data-cell="hetero"><i class="dot" style="background:#f87171"></i>heterophils</span>
+            <span class="legend-pill" data-cell="eosino"><i class="dot" style="background:#fb923c"></i>eosinophils</span>
+            <span class="legend-pill" data-cell="baso"><i class="dot" style="background:#c084fc"></i>basophils</span>
+            <span class="legend-pill" data-cell="lympho"><i class="dot" style="background:#60a5fa"></i>lymphocytes</span>
+            <span class="legend-pill" data-cell="mono"><i class="dot" style="background:#34d399"></i>monocytes</span>
+            <span class="legend-pill" data-cell="thrombo"><i class="dot" style="background:#facc15"></i>thrombocytes</span>
+          </div>
+        </div>
+
+        <p class="tech-note">YOLO → ONNX · client-side WASM inference in your browser</p>
 
         <div class="status-row hidden" id="statusBox">
           <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
@@ -69,16 +76,72 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
         <p class="error-box hidden" id="errorBox"></p>
       </div>
 
-      <!-- RESULT -->
-      <div class="stage-col hidden" id="resultView">
-        <img id="annotatedImg" src="" alt="Annotated WBC Detections" />
-        <div class="result-line">
-          <span id="totalCellsLabel">0 cells</span>
-          <button type="button" class="reset-btn" id="resetBtn">reset</button>
+      <!-- RESULT VIEW -->
+      <section class="result-grid hidden" id="resultView" aria-live="polite">
+        <!-- LEFT: ANNOTATED IMAGE + META -->
+        <div class="result-visual-col">
+          <button type="button" class="annotated-frame" id="zoomImgBtn" aria-label="Tap to enlarge annotated image">
+            <img id="annotatedImg" src="" alt="Annotated Avian Blood Cell Detections" />
+            <span class="zoom-hint">tap to zoom</span>
+          </button>
+
+          <div class="visual-footer">
+            <span class="file-meta" id="fileMetaLabel">—</span>
+            <div class="visual-actions">
+              <label for="wbcFileInput" class="ghost-pill-btn">new image</label>
+              <button type="button" class="reset-btn" id="resetBtn">reset</button>
+            </div>
+          </div>
         </div>
-        <div class="crops-row" id="cropsRow"></div>
-      </div>
+
+        <!-- RIGHT: SUMMARY STATS + 6-CLASS DIFFERENTIAL + INDIVIDUAL DETECTIONS -->
+        <div class="result-data-col">
+          <!-- Essential Metrics -->
+          <div class="metrics-strip">
+            <div class="metric-box">
+              <span class="metric-label">detected</span>
+              <strong class="metric-val" id="metricTotal">0 cells</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">mean conf</span>
+              <strong class="metric-val" id="metricAvgConf">—</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">conf range</span>
+              <strong class="metric-val" id="metricRangeConf">—</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">inference</span>
+              <strong class="metric-val" id="metricTime">—</strong>
+            </div>
+          </div>
+
+          <!-- 6-Class Differential Breakdown -->
+          <div class="panel-section">
+            <div class="section-head">
+              <h2 class="section-title">6-cell differential</h2>
+              <button type="button" class="filter-reset-btn hidden" id="clearFilterBtn">show all</button>
+            </div>
+            <div class="diff-list" id="diffList"></div>
+          </div>
+
+          <!-- Individual Cell Detections -->
+          <div class="panel-section">
+            <div class="section-head">
+              <h2 class="section-title" id="detectionsTitle">detections</h2>
+              <span class="section-sub" id="detectionsSub">sorted by confidence</span>
+            </div>
+            <div class="detections-list" id="detectionsList"></div>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <!-- LIGHTBOX FOR FULLSCREEN IMAGE INSPECTION -->
+    <div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged detection image">
+      <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close enlarged image">✕</button>
+      <img id="lightboxImg" src="" alt="Enlarged Annotated WBC Detections" />
+    </div>
 
     <!-- BOTTOM-LEFT CREDIT -->
     <aside class="corner bottom-left">
@@ -100,6 +163,15 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
 
       const backend = new OnnxRuntimeBackend();
 
+      const CANONICAL_CLASSES = [
+        { prefix: 'hetero', plural: 'heterophils', fallbackColor: '#f87171' },
+        { prefix: 'eosino', plural: 'eosinophils', fallbackColor: '#fb923c' },
+        { prefix: 'baso', plural: 'basophils', fallbackColor: '#c084fc' },
+        { prefix: 'lympho', plural: 'lymphocytes', fallbackColor: '#60a5fa' },
+        { prefix: 'mono', plural: 'monocytes', fallbackColor: '#34d399' },
+        { prefix: 'thrombo', plural: 'thrombocytes', fallbackColor: '#facc15' },
+      ] as const;
+
       const idleView = document.getElementById('idleView')!;
       const resultView = document.getElementById('resultView')!;
       const dropzone = document.getElementById('wbcDropzone') as HTMLLabelElement;
@@ -108,27 +180,261 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
       const statusText = document.getElementById('statusText')!;
       const progressFill = document.getElementById('progressFill')!;
       const errorBox = document.getElementById('errorBox')!;
+
       const annotatedImg = document.getElementById('annotatedImg') as HTMLImageElement;
-      const totalCellsLabel = document.getElementById('totalCellsLabel')!;
-      const cropsRow = document.getElementById('cropsRow')!;
+      const fileMetaLabel = document.getElementById('fileMetaLabel')!;
+      const metricTotal = document.getElementById('metricTotal')!;
+      const metricAvgConf = document.getElementById('metricAvgConf')!;
+      const metricRangeConf = document.getElementById('metricRangeConf')!;
+      const metricTime = document.getElementById('metricTime')!;
+      const diffList = document.getElementById('diffList')!;
+      const detectionsList = document.getElementById('detectionsList')!;
+      const detectionsTitle = document.getElementById('detectionsTitle')!;
+      const detectionsSub = document.getElementById('detectionsSub')!;
+      const clearFilterBtn = document.getElementById('clearFilterBtn') as HTMLButtonElement;
       const sampleBtn = document.getElementById('sampleBtn') as HTMLButtonElement;
 
-      function renderResult(res: DetectionResult): void {
-        idleView.classList.add('hidden');
-        resultView.classList.remove('hidden');
-        totalCellsLabel.textContent = `${res.totalCells} cell${res.totalCells === 1 ? '' : 's'}`;
-        annotatedImg.src = res.annotatedImage;
-        cropsRow.innerHTML = res.cells.slice(0, 12).map(cell => {
-          const cfg = WBC_CLASS_MAP.get(cell.class)!;
-          const conf = Math.round(cell.confidence * 100);
+      const lightbox = document.getElementById('lightbox')!;
+      const lightboxImg = document.getElementById('lightboxImg') as HTMLImageElement;
+      const zoomImgBtn = document.getElementById('zoomImgBtn')!;
+      const lightboxClose = document.getElementById('lightboxClose')!;
+
+      let lastResult: DetectionResult | null = null;
+      let activeClassFilter: string | null = null;
+
+      function toPluralLower(label: string): string {
+        const clean = label.trim().toLowerCase();
+        return clean.endsWith('s') ? clean : `${clean}s`;
+      }
+
+      function escapeHtml(str: string): string {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Sync idle legend dot colors with WBC_CLASS_MAP
+      function syncIdleLegendColors(): void {
+        const entries = Array.from(WBC_CLASS_MAP.values());
+        CANONICAL_CLASSES.forEach(item => {
+          const matched = entries.find(cfg => cfg.label.toLowerCase().startsWith(item.prefix));
+          if (!matched) return;
+          const dot = document.querySelector(`.legend-pill[data-cell="${item.prefix}"] .dot`) as HTMLElement | null;
+          if (dot) dot.style.background = matched.color;
+        });
+      }
+      syncIdleLegendColors();
+
+      interface NormalizedClassRow {
+        key: string;
+        label: string;
+        color: string;
+        count: number;
+        avgConf: number;
+      }
+
+      function buildSixClassRows(res: DetectionResult): NormalizedClassRow[] {
+        const mapEntries = Array.from(WBC_CLASS_MAP.entries());
+
+        // Use WBC_CLASS_MAP entries directly if populated, else fallback to canonical 6
+        if (mapEntries.length > 0) {
+          return mapEntries.map(([clsKey, cfg]) => {
+            const matching = res.cells.filter(c => c.class === clsKey);
+            const count = matching.length;
+            const avgConf = count > 0
+              ? matching.reduce((sum, c) => sum + c.confidence, 0) / count
+              : 0;
+            return {
+              key: String(clsKey),
+              label: toPluralLower(cfg.label),
+              color: cfg.color,
+              count,
+              avgConf,
+            };
+          });
+        }
+
+        return CANONICAL_CLASSES.map(c => ({
+          key: c.prefix,
+          label: c.plural,
+          color: c.fallbackColor,
+          count: 0,
+          avgConf: 0,
+        }));
+      }
+
+      function getOptionalCropSrc(cell: unknown): string | null {
+        if (!cell || typeof cell !== 'object') return null;
+        const rec = cell as Record<string, unknown>;
+        for (const k of ['cropImage', 'crop', 'cropUrl', 'cropDataUrl']) {
+          if (typeof rec[k] === 'string' && (rec[k] as string).length > 0) {
+            return rec[k] as string;
+          }
+        }
+        return null;
+      }
+
+      function getOptionalBoxDims(cell: unknown): string | null {
+        if (!cell || typeof cell !== 'object') return null;
+        const rec = cell as Record<string, unknown>;
+        const b = rec.bbox ?? rec.box;
+        if (Array.isArray(b) && b.length === 4 && b.every(n => typeof n === 'number')) {
+          const w = Math.round(Math.abs(b[2] - b[0]));
+          const h = Math.round(Math.abs(b[3] - b[1]));
+          if (w > 0 && h > 0) return `${w}×${h}px`;
+        }
+        return null;
+      }
+
+      function renderDetectionsSection(res: DetectionResult): void {
+        const sorted = [...res.cells]
+          .map((cell, idx) => ({ cell, idx: idx + 1 }))
+          .sort((a, b) => b.cell.confidence - a.cell.confidence);
+
+        const filtered = activeClassFilter
+          ? sorted.filter(item => String(item.cell.class) === activeClassFilter)
+          : sorted;
+
+        if (activeClassFilter) {
+          const firstCfg = Array.from(WBC_CLASS_MAP.entries()).find(([k]) => String(k) === activeClassFilter)?.[1];
+          const filterName = firstCfg ? toPluralLower(firstCfg.label) : activeClassFilter;
+          detectionsTitle.textContent = `${filterName} (${filtered.length})`;
+          detectionsSub.textContent = 'filtered by class';
+          clearFilterBtn.classList.remove('hidden');
+        } else {
+          detectionsTitle.textContent = `detections (${res.cells.length})`;
+          detectionsSub.textContent = res.cells.length > 0 ? 'sorted by confidence' : 'no cells above threshold';
+          clearFilterBtn.classList.add('hidden');
+        }
+
+        if (filtered.length === 0) {
+          detectionsList.innerHTML = `<p class="empty-note">no detections in this view</p>`;
+          return;
+        }
+
+        detectionsList.innerHTML = filtered.map(({ cell, idx }) => {
+          const cfg = WBC_CLASS_MAP.get(cell.class);
+          const label = cfg ? cfg.label.toLowerCase() : String(cell.class).toLowerCase();
+          const color = cfg ? cfg.color : '#ffffff';
+          const confPct = (cell.confidence * 100).toFixed(1);
+          const barWidth = Math.max(4, Math.min(100, Math.round(cell.confidence * 100)));
+          const cropSrc = getOptionalCropSrc(cell);
+          const dims = getOptionalBoxDims(cell);
+
           return `
-            <span class="crop-chip">
-              <i class="dot" style="background:${cfg.color}"></i>
-              ${cfg.label} · ${conf}%
-            </span>
+            <div class="det-item">
+              ${cropSrc ? `<img class="det-crop" src="${escapeHtml(cropSrc)}" alt="${escapeHtml(label)}" />` : ''}
+              <span class="det-idx">#${idx}</span>
+              <i class="dot" style="background:${escapeHtml(color)}"></i>
+              <span class="det-name">${escapeHtml(label)}</span>
+              ${dims ? `<span class="det-dims">${escapeHtml(dims)}</span>` : ''}
+              <span class="det-bar-wrap" aria-hidden="true">
+                <span class="det-bar-fill" style="width:${barWidth}%;background:${escapeHtml(color)}"></span>
+              </span>
+              <strong class="det-conf">${confPct}%</strong>
+            </div>
           `;
         }).join('');
       }
+
+      function renderDifferential(res: DetectionResult): void {
+        const rows = buildSixClassRows(res);
+        const total = Math.max(1, res.totalCells);
+
+        diffList.innerHTML = rows.map(row => {
+          const sharePct = res.totalCells > 0 ? Math.round((row.count / total) * 100) : 0;
+          const avgConfText = row.count > 0 ? `${(row.avgConf * 100).toFixed(1)}%` : '—';
+          const isZero = row.count === 0;
+          const isActive = activeClassFilter === row.key;
+
+          return `
+            <button
+              type="button"
+              class="diff-row ${isZero ? 'is-zero' : ''} ${isActive ? 'is-active' : ''}"
+              data-class-key="${escapeHtml(row.key)}"
+              ${isZero ? 'disabled' : ''}
+              title="${isZero ? `0 ${escapeHtml(row.label)}` : `Filter ${escapeHtml(row.label)}`}"
+            >
+              <span class="diff-name-cell">
+                <i class="dot" style="background:${escapeHtml(row.color)}"></i>
+                <span class="diff-name">${escapeHtml(row.label)}</span>
+              </span>
+              <span class="diff-bar-track" aria-hidden="true">
+                <span class="diff-bar-fill" style="width:${sharePct}%;background:${escapeHtml(row.color)}"></span>
+              </span>
+              <span class="diff-count">${row.count}<small>(${sharePct}%)</small></span>
+              <span class="diff-conf">avg ${avgConfText}</span>
+            </button>
+          `;
+        }).join('');
+
+        diffList.querySelectorAll<HTMLButtonElement>('.diff-row:not([disabled])').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.classKey ?? null;
+            activeClassFilter = activeClassFilter === key ? null : key;
+            if (lastResult) {
+              renderDifferential(lastResult);
+              renderDetectionsSection(lastResult);
+            }
+          });
+        });
+      }
+
+      function renderResult(res: DetectionResult, fileName: string, elapsedMs: number): void {
+        lastResult = res;
+        activeClassFilter = null;
+
+        idleView.classList.add('hidden');
+        resultView.classList.remove('hidden');
+
+        annotatedImg.src = res.annotatedImage;
+        lightboxImg.src = res.annotatedImage;
+
+        annotatedImg.onload = () => {
+          const w = annotatedImg.naturalWidth;
+          const h = annotatedImg.naturalHeight;
+          fileMetaLabel.textContent = w && h ? `${fileName} · ${w}×${h}px` : fileName;
+        };
+        fileMetaLabel.textContent = fileName;
+
+        // Key metrics
+        metricTotal.textContent = `${res.totalCells} cell${res.totalCells === 1 ? '' : 's'}`;
+
+        const rawRes = res as unknown as Record<string, unknown>;
+        const reportedMs = typeof rawRes.inferenceTimeMs === 'number'
+          ? rawRes.inferenceTimeMs
+          : typeof rawRes.inferenceTime === 'number'
+            ? rawRes.inferenceTime
+            : elapsedMs;
+        metricTime.textContent = `${Math.round(reportedMs)} ms`;
+
+        if (res.cells.length > 0) {
+          const confs = res.cells.map(c => c.confidence * 100);
+          const avg = confs.reduce((a, b) => a + b, 0) / confs.length;
+          const min = Math.min(...confs);
+          const max = Math.max(...confs);
+          metricAvgConf.textContent = `${avg.toFixed(1)}%`;
+          metricRangeConf.textContent = res.cells.length === 1
+            ? `${max.toFixed(1)}%`
+            : `${Math.round(min)}–${Math.round(max)}%`;
+        } else {
+          metricAvgConf.textContent = '—';
+          metricRangeConf.textContent = '—';
+        }
+
+        renderDifferential(res);
+        renderDetectionsSection(res);
+      }
+
+      clearFilterBtn.addEventListener('click', () => {
+        activeClassFilter = null;
+        if (lastResult) {
+          renderDifferential(lastResult);
+          renderDetectionsSection(lastResult);
+        }
+      });
 
       async function handleFile(file: File): Promise<void> {
         errorBox.classList.add('hidden');
@@ -138,14 +444,22 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
           errorBox.classList.remove('hidden');
           return;
         }
+
+        resultView.classList.add('hidden');
+        idleView.classList.remove('hidden');
         statusBox.classList.remove('hidden');
+        progressFill.style.width = '5%';
+        statusText.textContent = 'preparing image…';
+
+        const t0 = performance.now();
         try {
           const result = await backend.infer(file, (pct, msg) => {
             progressFill.style.width = `${pct}%`;
             statusText.textContent = msg.toLowerCase();
           });
+          const elapsed = performance.now() - t0;
           statusBox.classList.add('hidden');
-          renderResult(result);
+          renderResult(result, file.name, elapsed);
         } catch (e) {
           statusBox.classList.add('hidden');
           errorBox.textContent = e instanceof Error ? e.message : 'inference failed — try again';
@@ -183,9 +497,62 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
 
       document.getElementById('resetBtn')!.addEventListener('click', () => {
         fileInput.value = '';
+        lastResult = null;
+        activeClassFilter = null;
         resultView.classList.add('hidden');
         idleView.classList.remove('hidden');
       });
+
+      // Lightbox zoom handlers
+      zoomImgBtn.addEventListener('click', () => {
+        if (!annotatedImg.src) return;
+        lightbox.classList.remove('hidden');
+      });
+      lightboxClose.addEventListener('click', () => lightbox.classList.add('hidden'));
+      lightbox.addEventListener('click', (e) => {
+        if (e.target === lightbox) lightbox.classList.add('hidden');
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') lightbox.classList.add('hidden');
+      });
+
+      // ── DVD screensaver: bounce the wordmark around the viewport ──
+      const dvdLogo = document.getElementById('dvdLogo');
+      if (dvdLogo) {
+        const PALETTE = [
+          'rgba(255, 255, 255, 0.26)',
+          'rgba(255, 183, 197, 0.48)',
+          'rgba(90, 146, 255, 0.36)',
+          'rgba(225, 173, 1, 0.42)',
+        ];
+        let colorIndex = 0;
+        let x = window.innerWidth * 0.1;
+        let y = window.innerHeight * 0.16;
+        const speedScale = window.innerWidth < 500 ? 0.8 : 1;
+        let dx = 1.3 * speedScale;
+        let dy = 0.95 * speedScale;
+
+        const bounce = () => {
+          const w = dvdLogo.offsetWidth;
+          const h = dvdLogo.offsetHeight;
+          const maxW = Math.max(0, window.innerWidth - w);
+          const maxH = Math.max(0, window.innerHeight - h);
+          x += dx;
+          y += dy;
+          let bounced = false;
+          if (x <= 0) { x = 0; dx = Math.abs(dx); bounced = true; }
+          else if (x >= maxW) { x = maxW; dx = -Math.abs(dx); bounced = true; }
+          if (y <= 0) { y = 0; dy = Math.abs(dy); bounced = true; }
+          else if (y >= maxH) { y = maxH; dy = -Math.abs(dy); bounced = true; }
+          if (bounced) {
+            colorIndex = (colorIndex + 1) % PALETTE.length;
+            dvdLogo.style.webkitTextStroke = `1.5px ${PALETTE[colorIndex]}`;
+          }
+          dvdLogo.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+          requestAnimationFrame(bounce);
+        };
+        requestAnimationFrame(bounce);
+      }
     </script>
   </body>
 </html>
@@ -205,15 +572,56 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
     width: 100%;
     min-height: 100vh;
     min-height: 100dvh;
-    background: #ffffff;
-    color: #000000;
+    background: #000000;
+    color: #ffffff;
     font-family: 'Google Sans Flex', -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
+  }
+
+  /* Subtle top & bottom gradient scrims keep fixed corners readable on scroll */
+  body::before,
+  body::after {
+    content: '';
+    position: fixed;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    z-index: 35;
+  }
+  body::before {
+    top: 0;
+    height: 76px;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.88) 35%, rgba(0, 0, 0, 0));
+  }
+  body::after {
+    bottom: 0;
+    height: 58px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 35%, rgba(0, 0, 0, 0));
   }
 
   .hidden { display: none !important; }
 
+  /* DVD screensaver bouncing logo */
+  .dvd-logo {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    font-size: clamp(3.4rem, 13vw, 10.5rem);
+    font-weight: 500;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.025);
+    -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.16);
+    user-select: none;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  /* Fixed corner chrome */
   .corner {
     position: fixed;
     z-index: 50;
@@ -227,7 +635,7 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
     font-size: var(--site-font-size);
     font-weight: 400;
     letter-spacing: -0.04em;
-    color: #000000;
+    color: #ffffff;
     text-decoration: none;
     line-height: 1.08;
     display: block;
@@ -242,22 +650,7 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
     align-items: flex-end;
   }
 
-  /* Background venn shapes */
-  .venn-bg {
-    position: fixed;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    opacity: 0.1;
-  }
-  .venn-svg { width: 100%; height: 100%; }
-  .venn-shape {
-    fill: none;
-    stroke: #000000;
-    stroke-width: 3.2px;
-  }
-
-  /* Main stage */
+  /* Main workspace */
   .demo-stage {
     position: relative;
     z-index: 10;
@@ -266,166 +659,537 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 96px 24px 72px;
+    padding: 104px 28px 80px;
   }
 
-  .stage-col {
+  /* ── IDLE VIEW ── */
+  .stage-idle {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 18px;
     text-align: center;
-    width: min(680px, 100%);
+    width: min(560px, 100%);
   }
 
-  .kicker {
-    font-size: 12px;
+  .instruction {
+    font-size: 1rem;
     font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #71717a;
+    line-height: 1.5;
+    letter-spacing: -0.015em;
   }
 
-  .title {
-    font-size: clamp(2.6rem, 7vw, 4.6rem);
-    font-weight: 400;
-    letter-spacing: -0.045em;
-    line-height: 1;
-  }
-
-  .sub {
-    font-size: 0.9rem;
-    color: #3f3f46;
-  }
-
-  /* Circular dropzone (circle motif) */
   .dropzone {
-    width: min(300px, 62vw);
+    width: min(250px, 52vw);
     aspect-ratio: 1;
-    border: 1.5px dashed #000000;
+    border: 1.5px dashed rgba(255, 255, 255, 0.85);
     border-radius: 50%;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 10px;
     cursor: pointer;
-    color: #000000;
-    transition: background-color 0.15s ease;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.35);
+    transition: background-color 0.15s ease, transform 0.2s ease;
   }
-  .dropzone:hover, .dropzone.dragover { background: #f4f4f5; }
-  .dz-title { font-size: 0.9rem; letter-spacing: -0.01em; }
+  .dropzone:hover, .dropzone.dragover {
+    background: rgba(255, 255, 255, 0.08);
+    transform: scale(1.02);
+  }
 
-  /* Sample chip */
-  .sample-chip {
-    display: flex;
+  .sample-btn {
+    display: inline-flex;
     align-items: center;
     gap: 10px;
-    padding: 6px 14px 6px 6px;
-    border: 1px solid #000000;
+    padding: 5px 14px 5px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.75);
     border-radius: 999px;
-    background: #ffffff;
+    background: rgba(0, 0, 0, 0.7);
+    color: #ffffff;
     font-family: inherit;
     font-size: 0.82rem;
-    color: #000000;
+    font-weight: 500;
+    letter-spacing: -0.01em;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
   }
-  .sample-chip:hover { background: #f4f4f5; }
-  .sample-chip img {
+  .sample-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: #ffffff;
+  }
+  .sample-thumb {
     width: 30px;
     height: 30px;
     border-radius: 50%;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    flex-shrink: 0;
+  }
+  .sample-thumb img {
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    border: 1px solid #e4e4e7;
+    display: block;
   }
 
-  /* Status */
+  /* 6-class legend in Idle View */
+  .classes-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .classes-heading {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #71717a;
+  }
+
+  .classes-pills {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    max-width: 460px;
+  }
+
+  .legend-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid #27272a;
+    border-radius: 999px;
+    background: rgba(24, 24, 27, 0.65);
+    font-size: 0.76rem;
+    color: #e4e4e7;
+    letter-spacing: -0.01em;
+  }
+
+  :global(.dot) {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-block;
+  }
+
+  .tech-note {
+    font-size: 0.73rem;
+    letter-spacing: 0.01em;
+    color: #71717a;
+  }
+
   .status-row {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
-    width: min(300px, 62vw);
+    gap: 7px;
+    width: min(280px, 78vw);
   }
   .progress-track {
-    flex: 1;
+    width: 100%;
     height: 4px;
-    background: #e4e4e7;
+    background: #27272a;
     border-radius: 999px;
     overflow: hidden;
   }
   .progress-fill {
     width: 0%;
     height: 100%;
-    background: #000000;
-    transition: width 0.25s ease;
+    background: #ffffff;
+    transition: width 0.22s ease;
   }
   .status-text {
+    font-size: 0.74rem;
+    color: #a1a1aa;
+  }
+  .error-box {
+    font-size: 0.82rem;
+    color: #f87171;
+    max-width: 320px;
+  }
+
+  /* ── RESULT VIEW (2-col desktop, stacked mobile) ── */
+  .result-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+    width: min(1040px, 100%);
+    background: rgba(9, 9, 11, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid #27272a;
+    border-radius: 24px;
+    padding: 22px;
+  }
+
+  .result-visual-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .annotated-frame {
+    position: relative;
+    width: 100%;
+    border: 1.5px solid #ffffff;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #09090b;
+    cursor: zoom-in;
+    display: block;
+    padding: 0;
+  }
+
+  #annotatedImg {
+    width: 100%;
+    max-height: 58vh;
+    object-fit: contain;
+    display: block;
+  }
+
+  .zoom-hint {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #e4e4e7;
+    font-size: 0.68rem;
+    letter-spacing: -0.01em;
+    pointer-events: none;
+  }
+
+  .visual-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .file-meta {
+    font-size: 0.75rem;
+    color: #a1a1aa;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .visual-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ghost-pill-btn,
+  .reset-btn {
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .ghost-pill-btn {
+    border: 1px solid #52525b;
+    color: #e4e4e7;
+    background: transparent;
+  }
+  .ghost-pill-btn:hover {
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+
+  .reset-btn {
+    border: 1px solid #ffffff;
+    background: #ffffff;
+    color: #000000;
+  }
+  .reset-btn:hover {
+    background: #e4e4e7;
+  }
+
+  /* Right data column */
+  .result-data-col {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .metric-box {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 11px;
+    border: 1px solid #27272a;
+    border-radius: 14px;
+    background: rgba(24, 24, 27, 0.55);
+  }
+
+  .metric-label {
+    font-size: 0.68rem;
+    color: #a1a1aa;
+    letter-spacing: 0.02em;
+  }
+
+  .metric-val {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  .panel-section {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .section-title {
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: #e4e4e7;
+  }
+
+  .section-sub {
     font-size: 0.72rem;
+    color: #71717a;
+  }
+
+  .filter-reset-btn {
+    background: none;
+    border: none;
+    color: #60a5fa;
+    font-family: inherit;
+    font-size: 0.74rem;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  /* 6-class differential list */
+  .diff-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  :global(.diff-row) {
+    display: grid;
+    grid-template-columns: minmax(112px, 1.2fr) 1fr auto auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid #27272a;
+    border-radius: 11px;
+    background: rgba(24, 24, 27, 0.45);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.78rem;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+  }
+  :global(.diff-row:hover:not(:disabled)) {
+    border-color: #71717a;
+    background: rgba(39, 39, 42, 0.65);
+  }
+  :global(.diff-row.is-active) {
+    border-color: #ffffff;
+    background: rgba(255, 255, 255, 0.1);
+  }
+  :global(.diff-row.is-zero) {
+    opacity: 0.42;
+    cursor: default;
+  }
+
+  :global(.diff-name-cell) {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  :global(.diff-name) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  :global(.diff-bar-track) {
+    height: 5px;
+    background: #27272a;
+    border-radius: 999px;
+    overflow: hidden;
+    min-width: 36px;
+  }
+  :global(.diff-bar-fill) {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  :global(.diff-count) {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  :global(.diff-count small) {
+    margin-left: 3px;
+    font-size: 0.7rem;
+    font-weight: 400;
+    color: #a1a1aa;
+  }
+
+  :global(.diff-conf) {
+    font-size: 0.72rem;
+    color: #a1a1aa;
+    white-space: nowrap;
+    min-width: 66px;
+    text-align: right;
+  }
+
+  /* Individual detections list */
+  .detections-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 210px;
+    overflow-y: auto;
+    padding-right: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: #3f3f46 transparent;
+  }
+
+  :global(.det-item) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border: 1px solid #27272a;
+    border-radius: 10px;
+    background: rgba(24, 24, 27, 0.35);
+    font-size: 0.77rem;
+  }
+
+  :global(.det-crop) {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    object-fit: cover;
+    border: 1px solid #3f3f46;
+    flex-shrink: 0;
+  }
+
+  :global(.det-idx) {
+    color: #71717a;
+    font-size: 0.7rem;
+    min-width: 22px;
+  }
+
+  :global(.det-name) {
+    font-weight: 500;
+    color: #f4f4f5;
+    white-space: nowrap;
+  }
+
+  :global(.det-dims) {
+    font-size: 0.68rem;
     color: #71717a;
     white-space: nowrap;
   }
 
-  .error-box {
-    font-size: 0.82rem;
-    color: #b91c1c;
+  :global(.det-bar-wrap) {
+    flex: 1;
+    height: 4px;
+    background: #27272a;
+    border-radius: 999px;
+    overflow: hidden;
+    min-width: 28px;
+  }
+  :global(.det-bar-fill) {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
   }
 
-  /* Result */
-  #annotatedImg {
-    max-width: 100%;
-    max-height: 52vh;
-    border: 1.5px solid #000000;
-    border-radius: 20px;
-    object-fit: contain;
+  :global(.det-conf) {
+    font-weight: 500;
+    color: #ffffff;
+    min-width: 42px;
+    text-align: right;
   }
 
-  .result-line {
+  :global(.empty-note) {
+    font-size: 0.76rem;
+    color: #71717a;
+    padding: 8px 2px;
+  }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgba(0, 0, 0, 0.92);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 16px;
-    font-size: 0.95rem;
-    font-weight: 500;
+    padding: 20px;
   }
-
-  .reset-btn {
-    padding: 4px 12px;
-    border: 1px solid #000000;
-    border-radius: 999px;
-    background: transparent;
-    font-family: inherit;
-    font-size: 0.8rem;
+  .lightbox img {
+    max-width: 96vw;
+    max-height: 88dvh;
+    object-fit: contain;
+    border: 1.5px solid #ffffff;
+    border-radius: 14px;
+  }
+  .lightbox-close {
+    position: fixed;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    right: 18px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid #ffffff;
+    background: rgba(0, 0, 0, 0.8);
+    color: #ffffff;
+    font-size: 1.05rem;
     cursor: pointer;
   }
-  .reset-btn:hover { background: #f4f4f5; }
 
-  :global(.crops-row) {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-  }
-
-  :global(.crop-chip) {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 12px;
-    border: 1px solid #e4e4e7;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 500;
-  }
-
-  :global(.crop-chip .dot) {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-  }
-
-  .inspired-text { font-size: 0.75rem; color: #71717a; }
-  .inspired-text a { color: #27272a; text-decoration: underline; text-underline-offset: 2px; }
+  .inspired-text { font-size: 0.75rem; color: #a1a1aa; }
+  .inspired-text a { color: #e4e4e7; text-decoration: underline; text-underline-offset: 2px; }
 
   /* Bottom stripe */
   .bottom-stripe {
@@ -440,16 +1204,131 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
   }
   .stripe-block { flex: 1; height: 100%; }
   .stripe-white { background: #ffffff; border: 1px solid #e4e4e7; }
-  .stripe-black { background: #000000; }
+  .stripe-black { background: #000000; border: 1px solid #27272a; }
   .stripe-sakura { background: #ffb7c5; }
   .stripe-blue { background: #0038a8; }
   .stripe-mustard { background: #e1ad01; }
 
-  @media (max-width: 820px) {
-    .demo-stage { padding: 110px 14px 64px; }
-    .top-left { top: 14px; left: 14px; }
-    .top-right { top: 12px; right: 14px; }
-    .bottom-left { bottom: 18px; left: 14px; }
-    .bottom-stripe { left: 20%; right: 6%; height: 10px; }
+  /* ── TABLET BREAKPOINT ── */
+  @media (max-width: 860px) {
+    .result-grid {
+      grid-template-columns: 1fr;
+      gap: 20px;
+      padding: 16px;
+    }
+    #annotatedImg {
+      max-height: 42dvh;
+    }
+    .detections-list {
+      max-height: 240px;
+    }
+  }
+
+  /* ── SMALL MOBILE BREAKPOINT (iPhone 12 Mini 375px & up to 640px) ── */
+  @media (max-width: 640px) {
+    :root {
+      --site-font-size: clamp(1.02rem, 4.3vw, 1.25rem);
+    }
+
+    .top-left {
+      top: calc(12px + env(safe-area-inset-top, 0px));
+      left: 14px;
+    }
+
+    .top-right {
+      top: calc(10px + env(safe-area-inset-top, 0px));
+      right: 14px;
+    }
+
+    .nav-list {
+      gap: 4px;
+    }
+
+    .nav-list a {
+      font-size: clamp(0.92rem, 3.9vw, 1.1rem);
+      padding: 2px 0;
+    }
+
+    .demo-stage {
+      padding: calc(68px + env(safe-area-inset-top, 0px)) 12px calc(54px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .stage-idle {
+      gap: 13px;
+    }
+
+    .instruction {
+      font-size: 0.92rem;
+    }
+
+    .dropzone {
+      width: min(176px, 47vw);
+    }
+
+    .classes-pills {
+      gap: 5px;
+    }
+
+    .legend-pill {
+      padding: 3px 9px;
+      font-size: 0.72rem;
+    }
+
+    .result-grid {
+      padding: 13px;
+      border-radius: 18px;
+      gap: 16px;
+    }
+
+    #annotatedImg {
+      max-height: 34dvh;
+    }
+
+    .metrics-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .metric-box {
+      padding: 8px 10px;
+    }
+
+    .metric-val {
+      font-size: 0.9rem;
+    }
+
+    :global(.diff-row) {
+      grid-template-columns: minmax(98px, 1.15fr) 1fr auto auto;
+      gap: 7px;
+      padding: 7px 8px;
+      font-size: 0.74rem;
+    }
+
+    :global(.diff-conf) {
+      font-size: 0.68rem;
+      min-width: 56px;
+    }
+
+    :global(.det-item) {
+      padding: 6px 8px;
+      font-size: 0.74rem;
+      gap: 6px;
+    }
+
+    .bottom-left {
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      left: 14px;
+    }
+
+    .inspired-text {
+      font-size: 0.68rem;
+    }
+
+    .bottom-stripe {
+      bottom: 0;
+      left: 18%;
+      right: 6%;
+      height: calc(6px + env(safe-area-inset-bottom, 0px));
+    }
   }
 </style>

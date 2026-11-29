@@ -108,7 +108,7 @@ export const TWO_CIRCLE_SECTIONS: Record<TwoCircleSectionKey, TwoCircleSection> 
       period: 'August 2024 – October 2024',
       role: 'Pre-Graduation Thesis · Computer Vision, Edge AI',
       title: 'Shrimp Detection & Counting System',
-      bgImage: '/shrimp.jpg',
+      bgImage: '',
       bullets: [
         'Built an aquaculture shrimp detection & counting prototype fusing camera data with an underwater ultrasonic transducer.',
         'Trained YOLO11n on ~300 varied images (0.882 mAP@0.5) and converted to TensorRT FP16 (~28 FPS on NVIDIA Jetson Nano).',
@@ -119,7 +119,7 @@ export const TWO_CIRCLE_SECTIONS: Record<TwoCircleSectionKey, TwoCircleSection> 
       period: 'November 2024 – August 2025',
       role: 'Graduation Thesis · B.Eng. Computer Engineering & AI',
       title: 'Detection of White Blood Cells in Raptors',
-      bgImage: '/wbc.png',
+      bgImage: '',
       bullets: [
         'Developed a deep learning detector for 6 avian blood-cell classes across 1,180 annotated smear images.',
         'Benchmarked YOLO-11l/12l/26l & RT-DETR-l; YOLO-26l reached 0.957 mAP@0.5 (93.4% recall) with Grad-CAM XAI.',
