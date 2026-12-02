@@ -753,7 +753,8 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
     flex-wrap: wrap;
     justify-content: center;
     gap: 6px;
-    max-width: 460px;
+    /* narrow enough that the pills break 3+3 instead of 4+2 */
+    max-width: 380px;
   }
 
   .legend-pill {
@@ -819,7 +820,7 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     gap: 28px;
     align-items: start;
-    width: min(1040px, 100%);
+    width: min(1200px, 100%);
     background: rgba(9, 9, 11, 0.72);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
@@ -848,7 +849,7 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
 
   #annotatedImg {
     width: 100%;
-    max-height: 58vh;
+    max-height: 60vh;
     object-fit: contain;
     display: block;
   }
@@ -952,7 +953,7 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
   }
 
   .metric-val {
-    font-size: 0.95rem;
+    font-size: 1.05rem;
     font-weight: 500;
     color: #ffffff;
     letter-spacing: -0.02em;
@@ -973,7 +974,7 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
   }
 
   .section-title {
-    font-size: 0.82rem;
+    font-size: 0.9rem;
     font-weight: 500;
     letter-spacing: -0.01em;
     color: #e4e4e7;
@@ -1014,7 +1015,7 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
     background: rgba(24, 24, 27, 0.45);
     color: #ffffff;
     font-family: inherit;
-    font-size: 0.78rem;
+    font-size: 0.84rem;
     text-align: left;
     cursor: pointer;
     transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
@@ -1097,7 +1098,7 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
     border: 1px solid #27272a;
     border-radius: 10px;
     background: rgba(24, 24, 27, 0.35);
-    font-size: 0.77rem;
+    font-size: 0.82rem;
   }
 
   :global(.det-crop) {
@@ -1187,6 +1188,9 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
     font-size: 1.05rem;
     cursor: pointer;
   }
+
+  /* the fixed credit would sit on top of the scrolling result list */
+  body:has(#resultView:not(.hidden)) .bottom-left { display: none; }
 
   .inspired-text { font-size: 0.75rem; color: #a1a1aa; }
   .inspired-text a { color: #e4e4e7; text-decoration: underline; text-underline-offset: 2px; }

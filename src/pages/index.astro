@@ -88,6 +88,15 @@ const initialAge = computeAgeString();
           </a>
         </g>
 
+        <!-- Talk2Me link along inner upper curve of Circle 2 left arc -->
+        <a href="/talktome" id="talk2meLinkL">
+          <text class="venn-text text-curved hover-link" dy="38">
+            <textPath href="#arcCircle2LeftFlipped" startOffset="74%" text-anchor="middle">
+              Talk2Me
+            </textPath>
+          </text>
+        </a>
+
         <!-- CENTER EYE IMAGE -->
         <image
           id="eyeImgLandscape"
@@ -177,6 +186,15 @@ const initialAge = computeAgeString();
             </text>
           </a>
         </g>
+
+        <!-- Talk2Me link along inner Circle 2 top curve (mobile/portrait) -->
+        <a href="/talktome" id="talk2meLinkP">
+          <text class="venn-text text-curved-portrait hover-link" dy="56">
+            <textPath href="#arcPortraitC2Top" startOffset="74%" text-anchor="middle">
+              Talk2Me
+            </textPath>
+          </text>
+        </a>
 
         <!-- 2. Tinnaphop Sonsang along inner vesica top curve -->
         <text class="venn-text text-curved-portrait">
@@ -1097,15 +1115,34 @@ const initialAge = computeAgeString();
     transform: scale(0.84);
   }
 
+  /* SVG elements default to the viewport's top-left as origin, which made every
+     label shrink toward the corner in its own direction. Anchor them all to the
+     stage center so they converge/disperge as one. */
   .venn-text, .eye-img {
     transition: opacity 0.28s ease, transform 0.42s cubic-bezier(0.22, 1.18, 0.36, 1);
     will-change: transform, opacity;
+    transform-box: view-box;
+    transform-origin: center;
+  }
+
+  /* CSS transform replaces the SVG rotate attribute, so keep the 90° here */
+  #eyeImgLandscape {
+    transform: rotate(90deg);
   }
 
   .venn-stage.text-out .venn-text,
   .venn-stage.text-out .eye-img {
     opacity: 0 !important;
     transform: scale(0.9);
+  }
+
+  .venn-stage.text-out a {
+    pointer-events: none;
+  }
+
+  .venn-stage.text-out #eyeImgLandscape {
+    opacity: 0 !important;
+    transform: rotate(90deg) scale(0.9);
   }
 
   #vennTwoCircleLandscape .two-circle-content,
