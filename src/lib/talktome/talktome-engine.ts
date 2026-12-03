@@ -1,27 +1,74 @@
 /**
  * Talk2Me — Client-Side Latent Encoder-Decoder ONNX Runtime Engine
  * ───────────────────────────────────────────────────────────────────────────
- * Runs `latent_v24_encoder_int8.onnx` + `latent_v24_decoder_int8.onnx`
- * strictly in the browser via ONNX Runtime Web (WASM).
- *
- * Flow per reply:
- *   1. Encode up to `ctx_len` (96) tokens into O(1) hybrid latent memory (`mem`, 12x384).
- *   2. Autoregressively decode up to `tgt_len` (24) tokens referencing `mem`.
+ * Supports switching between:
+ *   - `v25` ("Talk2Me")         -> `/Talk2Me/t2m-v25/...` (ctx_len=256, 256 slots, 43.79M)
+ *   - `v01` ("Talk2Me (Alpha)") -> `/Talk2Me/talktomev01/...` (ctx_len=96, 12 slots, 31M)
  */
 
 import { ORT_SCRIPT_URL } from '../nextwbc/onnx-backend';
 import {
   Talk2MeTokenizer,
+  parseSentencePieceModel,
   type DialogueTurn,
   type Talk2MeConfig,
 } from './tokenizer';
 
 export { ORT_SCRIPT_URL };
 
-const MODEL_BASE = '/Talk2Me';
-const CONFIG_URL = `${MODEL_BASE}/web_tokenizer_config.json`;
-const ENCODER_URL = `${MODEL_BASE}/latent_v24_encoder_int8.onnx`;
-const DECODER_URL = `${MODEL_BASE}/latent_v24_decoder_int8.onnx`;
+export type Talk2MeModelId = 'v25' | 'v01';
+
+export interface Talk2MeModelSpec {
+  readonly id: Talk2MeModelId;
+  readonly label: string;
+  readonly basePath: string;
+  readonly configUrl: string;
+  readonly bpeModelUrl: string;
+  readonly encoderUrl: string;
+  readonly decoderUrl: string;
+  readonly defaultCtxLen: number;
+  readonly defaultTgtLen: number;
+  readonly defaultDModel: number;
+  readonly defaultKSem: number;
+  readonly defaultMEnt: number;
+  readonly defaultVocabSize: number;
+  readonly approxSizeMb: number;
+}
+
+export const MODEL_CONFIGS: Record<Talk2MeModelId, Talk2MeModelSpec> = {
+  v25: {
+    id: 'v25',
+    label: 'Talk2Me',
+    basePath: '/Talk2Me/t2m-v25',
+    configUrl: '/Talk2Me/t2m-v25/talk2me_v25_1chip_meta.json',
+    bpeModelUrl: '/Talk2Me/t2m-v25/talk2me_v25_bpe.model',
+    encoderUrl: '/Talk2Me/t2m-v25/talk2me_v25_1chip_encoder_int8.onnx',
+    decoderUrl: '/Talk2Me/t2m-v25/talk2me_v25_1chip_decoder_int8.onnx',
+    defaultCtxLen: 256,
+    defaultTgtLen: 48,
+    defaultDModel: 384,
+    defaultKSem: 128,
+    defaultMEnt: 128,
+    defaultVocabSize: 24000,
+    approxSizeMb: 46,
+  },
+  v01: {
+    id: 'v01',
+    label: 'Talk2Me (Alpha)',
+    basePath: '/Talk2Me/talktomev01',
+    configUrl: '/Talk2Me/talktomev01/web_tokenizer_config.json',
+    bpeModelUrl: '/Talk2Me/talktomev01/dd_soda_v24_bpe.model',
+    encoderUrl: '/Talk2Me/talktomev01/latent_v24_encoder_int8.onnx',
+    decoderUrl: '/Talk2Me/talktomev01/latent_v24_decoder_int8.onnx',
+    defaultCtxLen: 96,
+    defaultTgtLen: 24,
+    defaultDModel: 384,
+    defaultKSem: 8,
+    defaultMEnt: 4,
+    defaultVocabSize: 16000,
+    approxSizeMb: 76,
+  },
+};
 
 interface OrtTensor {
   readonly data: Float32Array | BigInt64Array | Uint8Array;
@@ -29,6 +76,8 @@ interface OrtTensor {
 }
 
 interface OrtSession {
+  readonly inputNames?: readonly string[];
+  readonly outputNames?: readonly string[];
   run(feeds: Record<string, OrtTensor>): Promise<Record<string, OrtTensor>>;
 }
 
@@ -57,6 +106,7 @@ export interface GenerateResult {
   readonly entities: string[];
   readonly tokenIds: number[];
   readonly ctxTokenCount: number;
+  readonly ctxMaxLen: number;
   readonly elapsedMs: number;
 }
 
@@ -111,10 +161,6 @@ async function fetchBufferWithProgress(
   return merged.buffer;
 }
 
-/**
- * Picks next token ID using greedy argmax when `temperature <= 0`, or
- * temperature + nucleus (top-p) sampling with optional repetition penalty.
- */
 export function selectNextToken(
   rawLogits: Float32Array,
   blockedIds: readonly number[],
@@ -191,14 +237,80 @@ export function selectNextToken(
   return slice[0].id;
 }
 
+function pickNum(obj: Record<string, unknown>, keys: string[], fallback: number): number {
+  for (const k of keys) {
+    const v = obj[k];
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+  }
+  return fallback;
+}
+
 export class Talk2MeEngine {
+  readonly modelId: Talk2MeModelId;
   private tokenizer: Talk2MeTokenizer | null = null;
   private encSession: OrtSession | null = null;
   private decSession: OrtSession | null = null;
   private initPromise: Promise<void> | null = null;
 
+  constructor(modelId: Talk2MeModelId = 'v25') {
+    this.modelId = modelId;
+  }
+
+  get spec(): Talk2MeModelSpec {
+    return MODEL_CONFIGS[this.modelId];
+  }
+
   get isReady(): boolean {
     return Boolean(this.tokenizer && this.encSession && this.decSession);
+  }
+
+  get ctxLen(): number {
+    return this.tokenizer?.cfg.ctx_len ?? this.spec.defaultCtxLen;
+  }
+
+  private async loadTokenizerConfig(): Promise<Talk2MeConfig> {
+    const res = await fetch(this.spec.configUrl);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch config ${this.spec.configUrl} (${res.status})`);
+    }
+    const rawJson = (await res.json()) as Record<string, unknown>;
+    const nestedCfg =
+      typeof rawJson.config === 'object' && rawJson.config !== null
+        ? (rawJson.config as Record<string, unknown>)
+        : {};
+    const merged: Record<string, unknown> = { ...nestedCfg, ...rawJson };
+
+    let pieces = Array.isArray(merged.pieces) ? (merged.pieces as string[]) : undefined;
+    if (!pieces || pieces.length === 0) {
+      const bpeRes = await fetch(this.spec.bpeModelUrl);
+      if (!bpeRes.ok) {
+        throw new Error(`Failed to fetch BPE model ${this.spec.bpeModelUrl} (${bpeRes.status})`);
+      }
+      const bpeBuf = await bpeRes.arrayBuffer();
+      pieces = parseSentencePieceModel(bpeBuf);
+    }
+
+    const specialBlocks = Array.isArray(merged.banned_ids)
+      ? (merged.banned_ids as number[])
+      : Array.isArray(merged.special_block_ids)
+        ? (merged.special_block_ids as number[])
+        : Array.isArray(merged.SPECIAL_BLOCK_IDS)
+          ? (merged.SPECIAL_BLOCK_IDS as number[])
+          : [0, 1, 2, 3, 5, 6];
+
+    return {
+      ctx_len: pickNum(merged, ['ctx', 'ctx_len', 'CTX_LEN', 'max_ctx_len', 'seq_len'], this.spec.defaultCtxLen),
+      tgt_len: pickNum(merged, ['tgt', 'tgt_len', 'TGT_LEN', 'max_tgt_len', 'max_new_tokens'], this.spec.defaultTgtLen),
+      d_model: pickNum(merged, ['d_model', 'D_MODEL'], this.spec.defaultDModel),
+      k_semantic: pickNum(merged, ['k_sem', 'k_semantic', 'K_SEM'], this.spec.defaultKSem),
+      m_entity: pickNum(merged, ['m_ent', 'm_entity', 'M_ENT'], this.spec.defaultMEnt),
+      vocab_size: pickNum(merged, ['vocab', 'vocab_size', 'VOCAB_SIZE', 'VOCAB'], pieces.length || this.spec.defaultVocabSize),
+      pad_id: pickNum(merged, ['pad_id', 'PAD_ID'], 0),
+      bos_id: pickNum(merged, ['bos_id', 'BOS_ID'], 2),
+      eou_id: pickNum(merged, ['eou_id', 'EOU_ID', 'eos_id', 'EOS_ID'], 4),
+      special_block_ids: specialBlocks,
+      pieces,
+    };
   }
 
   async init(onProgress?: ProgressCallback): Promise<void> {
@@ -210,20 +322,18 @@ export class Talk2MeEngine {
         const ort = getOrt();
         ort.env.wasm.wasmPaths = ORT_SCRIPT_URL.slice(0, ORT_SCRIPT_URL.lastIndexOf('/') + 1);
 
-        onProgress?.(5, 'loading tokenizer config…');
-        const cfgRes = await fetch(CONFIG_URL);
-        if (!cfgRes.ok) throw new Error(`Failed to fetch tokenizer config (${cfgRes.status})`);
-        const cfg = (await cfgRes.json()) as Talk2MeConfig;
+        onProgress?.(5, 'loading tokenizer…');
+        const cfg = await this.loadTokenizerConfig();
         this.tokenizer = new Talk2MeTokenizer(cfg);
 
-        onProgress?.(10, 'downloading encoder (~36 MB)…');
-        const encBuf = await fetchBufferWithProgress(ENCODER_URL, (loaded, total) => {
+        onProgress?.(10, 'downloading encoder…');
+        const encBuf = await fetchBufferWithProgress(this.spec.encoderUrl, (loaded, total) => {
           const pct = 10 + Math.round((loaded / Math.max(1, total)) * 35);
           onProgress?.(pct, `downloading encoder (${(loaded / 1048576).toFixed(1)} MB)…`);
         });
 
-        onProgress?.(46, 'downloading decoder (~40 MB)…');
-        const decBuf = await fetchBufferWithProgress(DECODER_URL, (loaded, total) => {
+        onProgress?.(46, 'downloading decoder…');
+        const decBuf = await fetchBufferWithProgress(this.spec.decoderUrl, (loaded, total) => {
           const pct = 46 + Math.round((loaded / Math.max(1, total)) * 36);
           onProgress?.(pct, `downloading decoder (${(loaded / 1048576).toFixed(1)} MB)…`);
         });
@@ -238,7 +348,7 @@ export class Talk2MeEngine {
           executionProviders: ['wasm'],
         });
 
-        onProgress?.(100, 'model ready');
+        onProgress?.(100, `${this.spec.label} ready`);
       } catch (err) {
         this.initPromise = null;
         throw err;
@@ -258,6 +368,8 @@ export class Talk2MeEngine {
     const ort = getOrt();
     const tokenizer = this.tokenizer!;
     const cfg = tokenizer.cfg;
+    const encSession = this.encSession!;
+    const decSession = this.decSession!;
     const t0 = performance.now();
 
     const ctxIds = tokenizer.encodeDialogueContext(turns, options.padAlign ?? 'left');
@@ -266,27 +378,82 @@ export class Talk2MeEngine {
       if (Number(ctxIds[i]) !== cfg.pad_id) ctxTokenCount++;
     }
 
-    const encOut = await this.encSession!.run({
-      ctx: new ort.Tensor('int64', ctxIds, [1, cfg.ctx_len]),
+    const encInputNames = encSession.inputNames ?? ['ctx'];
+    const ctxKey = encInputNames.includes('ctx') ? 'ctx' : encInputNames[0];
+
+    const encOut = await encSession.run({
+      [ctxKey]: new ort.Tensor('int64', ctxIds, [1, cfg.ctx_len]),
     });
 
-    const prefix: bigint[] = [BigInt(cfg.bos_id)];
+    const decInputNames = decSession.inputNames ?? [];
+    const prefixKey = decInputNames.includes('prefix')
+      ? 'prefix'
+      : decInputNames.includes('prefix_ids')
+        ? 'prefix_ids'
+        : decInputNames[0] ?? 'prefix';
+
+    const isFixedPrefix = this.modelId === 'v25';
+    const prefixBuf = new BigInt64Array(cfg.tgt_len);
+    prefixBuf.fill(BigInt(cfg.pad_id));
+    prefixBuf[0] = BigInt(cfg.bos_id);
+
+    const prefixDynamic: bigint[] = [BigInt(cfg.bos_id)];
     const generated: number[] = [];
 
     for (let step = 0; step < cfg.tgt_len; step++) {
-      const decOut = await this.decSession!.run({
-        prefix_ids: new ort.Tensor('int64', BigInt64Array.from(prefix), [1, prefix.length]),
-        mem: encOut.mem,
-        mem_pad_mask: encOut.mem_pad_mask,
-      });
+      const prefixTensor = isFixedPrefix
+        ? new ort.Tensor('int64', prefixBuf, [1, cfg.tgt_len])
+        : new ort.Tensor('int64', BigInt64Array.from(prefixDynamic), [1, prefixDynamic.length]);
 
-      const logits = decOut.next_logits.data as Float32Array;
-      const nextId = selectNextToken(logits, cfg.special_block_ids, generated, options);
+      const decFeeds: Record<string, OrtTensor> = {
+        [prefixKey]: prefixTensor,
+      };
 
-      generated.push(nextId);
-      prefix.push(BigInt(nextId));
+      if (decInputNames.length === 0) {
+        decFeeds.prefix = prefixTensor;
+        decFeeds.prefix_ids = prefixTensor;
+      }
+
+      if (decInputNames.length > 0) {
+        for (const inName of decInputNames) {
+          if (inName === prefixKey) continue;
+          if (encOut[inName]) {
+            decFeeds[inName] = encOut[inName];
+          }
+        }
+      } else {
+        if (encOut.mem) decFeeds.mem = encOut.mem;
+        if (encOut.mem_pad_mask) decFeeds.mem_pad_mask = encOut.mem_pad_mask;
+      }
+
+      const decOut = await decSession.run(decFeeds);
+
+      const logitsTensor =
+        decOut.next_logits ?? decOut.logits ?? Object.values(decOut)[0];
+      const rawData = logitsTensor.data as Float32Array;
+      const vocabSize = logitsTensor.dims[logitsTensor.dims.length - 1];
+
+      const stepLogits = isFixedPrefix
+        ? rawData.subarray(step * vocabSize, (step + 1) * vocabSize)
+        : rawData.length > vocabSize
+          ? rawData.subarray(rawData.length - vocabSize)
+          : rawData;
+
+      const nextId = selectNextToken(
+        stepLogits,
+        cfg.special_block_ids,
+        generated,
+        options
+      );
 
       if (nextId === cfg.eou_id) break;
+
+      generated.push(nextId);
+      if (isFixedPrefix) {
+        if (step + 1 < cfg.tgt_len) prefixBuf[step + 1] = BigInt(nextId);
+      } else {
+        prefixDynamic.push(BigInt(nextId));
+      }
 
       if (options.onToken) {
         options.onToken(tokenizer.decode(generated));
@@ -294,17 +461,21 @@ export class Talk2MeEngine {
     }
 
     const replyText = tokenizer.decode(generated);
-    const entities = Array.from(encOut.ent_ids.data as BigInt64Array)
-      .map(Number)
-      .filter((id) => id !== cfg.pad_id)
-      .map((id) => cfg.pieces[id]?.replaceAll('▁', '') ?? '')
-      .filter(Boolean);
+    const entTensor = encOut.ent_ids ?? encOut.entity_ids;
+    const entities = entTensor
+      ? Array.from(entTensor.data as BigInt64Array)
+          .map(Number)
+          .filter((id) => id !== cfg.pad_id)
+          .map((id) => cfg.pieces[id]?.replaceAll('▁', '') ?? '')
+          .filter(Boolean)
+      : [];
 
     return {
       replyText,
       entities,
       tokenIds: generated,
       ctxTokenCount,
+      ctxMaxLen: cfg.ctx_len,
       elapsedMs: Math.round(performance.now() - t0),
     };
   }

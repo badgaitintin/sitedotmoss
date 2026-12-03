@@ -1,10 +1,9 @@
 /**
  * Talk2Me — Browser SentencePiece BPE Tokenizer & Dialogue Context Builder
  * ───────────────────────────────────────────────────────────────────────────
- * Driven directly by `/Talk2Me/web_tokenizer_config.json`. Implements
- * `nmt_nfkc` whitespace normalization, `add_dummy_prefix` (`▁`), UTF-8 byte
- * fallback (`<0x00>`..`<0xFF>`), and greedy min-rank BPE merging matching
- * `dd_soda_v24_bpe.model`.
+ * Driven by tokenizer config JSON (or SentencePiece .model binary fallback).
+ * Implements `nmt_nfkc` whitespace normalization, `add_dummy_prefix` (`▁`),
+ * UTF-8 byte fallback (`<0x00>`..`<0xFF>`), and greedy min-rank BPE merging.
  */
 
 export interface Talk2MeConfig {
@@ -34,6 +33,71 @@ const SPIECE_SPACE = '▁';
 const utf8Encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder('utf-8', { fatal: false });
 
+/**
+ * Extracts vocabulary pieces directly from a SentencePiece `.model` protobuf binary
+ * in case the metadata JSON does not bundle the `pieces` array.
+ */
+export function parseSentencePieceModel(buffer: ArrayBuffer): string[] {
+  const bytes = new Uint8Array(buffer);
+  const pieces: string[] = [];
+  let pos = 0;
+
+  const readVarint = (): number => {
+    let result = 0;
+    let shift = 0;
+    while (pos < bytes.length) {
+      const b = bytes[pos++];
+      result |= (b & 0x7f) << shift;
+      if ((b & 0x80) === 0) return result >>> 0;
+      shift += 7;
+    }
+    return result >>> 0;
+  };
+
+  const skipField = (wireType: number): void => {
+    if (wireType === 0) {
+      readVarint();
+    } else if (wireType === 1) {
+      pos += 8;
+    } else if (wireType === 2) {
+      const len = readVarint();
+      pos += len;
+    } else if (wireType === 5) {
+      pos += 4;
+    }
+  };
+
+  while (pos < bytes.length) {
+    const tag = readVarint();
+    const fieldNum = tag >>> 3;
+    const wireType = tag & 0x07;
+
+    if (fieldNum === 1 && wireType === 2) {
+      const msgLen = readVarint();
+      const msgEnd = pos + msgLen;
+      let pieceStr = '';
+      while (pos < msgEnd) {
+        const subTag = readVarint();
+        const subField = subTag >>> 3;
+        const subWire = subTag & 0x07;
+        if (subField === 1 && subWire === 2) {
+          const strLen = readVarint();
+          pieceStr = utf8Decoder.decode(bytes.subarray(pos, pos + strLen));
+          pos += strLen;
+        } else {
+          skipField(subWire);
+        }
+      }
+      pieces.push(pieceStr);
+      pos = msgEnd;
+    } else {
+      skipField(wireType);
+    }
+  }
+
+  return pieces;
+}
+
 export class Talk2MeTokenizer {
   readonly cfg: Talk2MeConfig;
   private readonly pieceToId: Map<string, number>;
@@ -53,26 +117,16 @@ export class Talk2MeTokenizer {
     }
   }
 
-  /**
-   * Normalizes text following SentencePiece `nmt_nfkc` + `add_dummy_prefix`:
-   * NFKC normalization, collapsing spaces, and prefixing `▁`.
-   */
   normalize(text: string): string {
     const collapsed = text.normalize('NFKC').trim().replace(/\s+/g, ' ');
     if (!collapsed) return '';
     return SPIECE_SPACE + collapsed.replace(/ /g, SPIECE_SPACE);
   }
 
-  /**
-   * Encodes a single text segment into vocabulary IDs using BPE merges
-   * and UTF-8 byte fallback (`<0xNN>`) for out-of-vocab characters.
-   */
   encode(text: string): number[] {
     const normalized = this.normalize(text);
     if (!normalized) return [];
 
-    // SentencePiece splits into individual characters / byte pieces before BPE merging.
-    // Note: in SentencePiece BPE, <0xNN> pieces never participate in merges.
     const runs: Array<{ isByte: boolean; symbols: string[] }> = [];
     let currentNormal: string[] = [];
 
@@ -148,11 +202,6 @@ export class Talk2MeTokenizer {
     return symbols;
   }
 
-  /**
-   * Builds the fixed-length `[ctx_len]` `BigInt64Array` context tensor from dialogue
-   * turns, terminating every turn with `eou_id`, keeping the trailing `ctx_len`
-   * tokens, and left-padding with `pad_id` (matching `m.enc_pos.weight` right-alignment).
-   */
   encodeDialogueContext(
     turns: readonly DialogueTurn[],
     padAlign: 'left' | 'right' = 'left'
@@ -178,10 +227,6 @@ export class Talk2MeTokenizer {
     return out;
   }
 
-  /**
-   * Decodes generated token IDs back into readable text, handling `eou_id`,
-   * UTF-8 byte-fallback tokens (`<0xNN>`), and `▁` word boundaries.
-   */
   decode(ids: readonly number[]): string {
     const chunks: string[] = [];
     const pendingBytes: number[] = [];

@@ -1,0 +1,51 @@
+{
+  "name": "talk2me_v25_1chip",
+  "exported_at": "2026-12-02T10:37:16.857005Z",
+  "opset": 20,
+  "ctx": 256,
+  "tgt": 48,
+  "d_model": 384,
+  "n_mem": 256,
+  "k_sem": 128,
+  "m_ent": 128,
+  "vocab": 24000,
+  "pad_id": 0,
+  "bos_id": 2,
+  "eos_id": 3,
+  "unk_id": 1,
+  "eou_id": 4,
+  "eod_id": 5,
+  "mask_id": 6,
+  "banned_ids": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    6
+  ],
+  "greedy_stop_ids": [
+    4,
+    5
+  ],
+  "encoder_inputs": {
+    "ctx": "int64[1,256]"
+  },
+  "encoder_outputs": {
+    "mem": "float32[1,256,384]",
+    "mem_pad_mask": "bool[1,256]"
+  },
+  "decoder_inputs": {
+    "mem": "float32[1,256,384]",
+    "mem_pad_mask": "bool[1,256]",
+    "prefix": "int64[1,48]"
+  },
+  "decoder_outputs": {
+    "logits": "float32[1,48,24000]"
+  },
+  "verify": {
+    "same_outputs": 20,
+    "total": 20,
+    "max_first_step_logit_diff": 0.0786275863647461
+  }
+}

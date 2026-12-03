@@ -15,7 +15,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     <script is:inline src={ORT_SCRIPT_URL} defer></script>
   </head>
   <body>
-
     <!-- TOP-LEFT: BRAND -->
     <header class="corner top-left">
       <a href="/" class="brand-link">sitedotmoss.vercel.app</a>
@@ -35,7 +34,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
       <div class="messages-pane" id="messagesPane" aria-live="polite">
         <!-- Empty / Welcome State -->
         <div class="empty-state" id="emptyState">
-          <h1>Talk2Me</h1>
+          <h1 id="heroTitle">Talk2Me</h1>
           <p class="subtitle">
             Small Talk
           </p>
@@ -57,9 +56,9 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
       <div class="composer-dock">
         <div class="status-bar" id="statusBar">
           <div class="status-line">
-            <span id="statusText">model not loaded (~76 MB) — loads on click or first message</span>
+            <span id="statusText">Talk2Me not loaded — loads on click or first message</span>
             <div class="status-right">
-              <span class="ctx-counter" id="ctxBadge">0 / 96 tok</span>
+              <span class="ctx-counter" id="ctxBadge">0 / 256 tok</span>
               <button type="button" id="loadModelBtn" class="pill-mini-btn">load model</button>
             </div>
           </div>
@@ -76,7 +75,13 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
             autocomplete="off"
           ></textarea>
           <div class="composer-actions">
-            <button type="button" id="tempCycleBtn" class="pill-mini-btn" title="Cycle sampling mode">greedy</button>
+            <div class="composer-left-controls">
+              <select id="modelSelect" class="pill-mini-select" aria-label="Select model">
+                <option value="v25" selected>Talk2Me</option>
+                <option value="v01">Talk2Me (Alpha)</option>
+              </select>
+              <button type="button" id="tempCycleBtn" class="pill-mini-btn" title="Cycle sampling mode">greedy</button>
+            </div>
             <button type="submit" id="sendBtn" class="send-pill">send</button>
           </div>
         </form>
@@ -86,153 +91,130 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     <!-- ABOUT ARCHITECTURE MODAL POPUP -->
     <div class="modal-backdrop hidden" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
       <div class="modal-frame">
-      <div class="modal-card">
-        <div class="modal-head">
-          <div>
-            <h1 id="aboutModalTitle">Talk2Me: Small Talk</h1>
+        <div class="modal-card">
+          <div class="modal-head">
+            <div>
+              <h1 id="aboutModalTitle">Talk2Me: Small Talk</h1>
+            </div>
+            <button type="button" id="aboutCloseBtn" class="modal-close" aria-label="Close about modal">✕</button>
           </div>
-          <button type="button" id="aboutCloseBtn" class="modal-close" aria-label="Close about modal">✕</button>
+
+          <div class="modal-body">
+            <p class="modal-lead" id="aboutModalLead">
+              Talk2Me is a 43.8-million-parameter chat model whose memory never grows: whatever you have said so far is squeezed into 256 fixed slots (128 semantic + 128 entity) before it writes a reply.
+            </p>
+
+            <h2>One reply, in four steps</h2>
+
+            <div class="fig">
+              <svg viewBox="0 0 680 168" width="100%" role="img" aria-label="Chat is read, split into gist and names, stored in fixed slots, then turned into a reply">
+                <defs>
+                  <marker id="t2m-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.65"/>
+                  </marker>
+                </defs>
+
+                <rect x="10" y="54" width="112" height="60" rx="12" fill="rgba(128,128,128,0.10)" stroke="currentColor" stroke-opacity="0.28"/>
+                <text x="66" y="80" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">1 · Chat so far</text>
+                <text x="66" y="98" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.65" id="svgCtxText">up to 256 tokens</text>
+
+                <path d="M 122 72 C 150 72, 150 38, 174 38" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
+                <path d="M 122 96 C 150 96, 150 130, 174 130" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
+
+                <rect x="178" y="10" width="150" height="56" rx="12" fill="rgba(59,130,246,0.12)" stroke="#3b82f6" stroke-width="1.4"/>
+                <text x="253" y="34" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2563eb" id="svgSemTitle">2 · 128 gist slots</text>
+                <text x="253" y="52" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.75">mood, topic, intent</text>
+
+                <rect x="178" y="102" width="150" height="56" rx="12" fill="rgba(16,185,129,0.12)" stroke="#10b981" stroke-width="1.4"/>
+                <text x="253" y="126" text-anchor="middle" font-size="12.5" font-weight="600" fill="#059669" id="svgEntTitle">2 · 128 name slots</text>
+                <text x="253" y="144" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.75">people, places, numbers</text>
+
+                <path d="M 328 38 C 352 38, 352 70, 372 70" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
+                <path d="M 328 130 C 352 130, 352 98, 372 98" fill="none" stroke="#10b981" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
+
+                <rect x="376" y="46" width="124" height="76" rx="12" fill="rgba(139,92,246,0.12)" stroke="#8b5cf6" stroke-width="1.5"/>
+                <text x="438" y="68" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7c3aed" id="svgMemTitle">3 · 256-slot memory</text>
+                <g transform="translate(402, 80)">
+                  <rect x="0" y="0" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="21" y="0" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="42" y="0" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="63" y="0" width="17" height="8" rx="2" fill="#3b82f6"/>
+                  <rect x="0" y="12" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="21" y="12" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="42" y="12" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="63" y="12" width="17" height="8" rx="2" fill="#3b82f6"/>
+                  <rect x="0" y="24" width="17" height="8" rx="2" fill="#10b981"/><rect x="21" y="24" width="17" height="8" rx="2" fill="#10b981"/><rect x="42" y="24" width="17" height="8" rx="2" fill="#10b981"/><rect x="63" y="24" width="17" height="8" rx="2" fill="#10b981"/>
+                </g>
+
+                <line x1="500" y1="84" x2="528" y2="84" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
+
+                <rect x="532" y="54" width="136" height="60" rx="12" fill="rgba(128,128,128,0.10)" stroke="currentColor" stroke-opacity="0.28"/>
+                <text x="600" y="80" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">4 · Reply</text>
+                <text x="600" y="98" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.65" id="svgTgtText">short reply</text>
+              </svg>
+            </div>
+
+            <ol class="steps">
+              <li><strong>Read.</strong> The encoder reads the recent tokens of the conversation.</li>
+              <li><strong>Split.</strong> The gist goes to semantic slots; rare or important words go to entity slots of their own.</li>
+              <li><strong>Store.</strong> The fixed slots are all the model keeps. A long chat costs the same as a short one.</li>
+              <li><strong>Write.</strong> The decoder looks only at those slots and writes one short reply.</li>
+            </ol>
+
+            <h2>Model Comparison: Talk2Me vs Talk2Me (Alpha)</h2>
+            <div class="table-wrap">
+              <table class="cmp-table">
+                <thead>
+                  <tr>
+                    <th>Spec</th>
+                    <th>Talk2Me (v25)</th>
+                    <th>Talk2Me (Alpha / v24)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Parameters</td>
+                    <td><strong>43.79M</strong></td>
+                    <td>~31M</td>
+                  </tr>
+                  <tr>
+                    <td>Architecture</td>
+                    <td>D_MODEL=384, 6 Enc / 4 Dec, 6 Heads, Vocab 24k</td>
+                    <td>D_MODEL=384, Vocab 16k</td>
+                  </tr>
+                  <tr>
+                    <td>Semantic Slots (K_SEM)</td>
+                    <td>128 slots (LAT_DIM=16, 2,048 dims)</td>
+                    <td>8 slots</td>
+                  </tr>
+                  <tr>
+                    <td>Entity Slots (M_ENT)</td>
+                    <td>128 slots (word-start filtered)</td>
+                    <td>4 slots</td>
+                  </tr>
+                  <tr>
+                    <td>Total O(1) Memory</td>
+                    <td><strong>256 slots</strong> (ctx 256 tok)</td>
+                    <td><strong>12 slots</strong> (ctx 96 tok)</td>
+                  </tr>
+                  <tr>
+                    <td>Training Data</td>
+                    <td>3.85M pairs (SODA 550k + DailyDialog + BST)</td>
+                    <td>~1.06M pairs (DailyDialog + SODA)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h2>How it was taught</h2>
+            <ul>
+              <li><strong>Hide things on purpose.</strong> During training, random slots and up to 85% of the reply are hidden, so the model learns to lean on its memory instead of copying words.</li>
+              <li><strong>Rare words matter more.</strong> Names and numbers count up to 3.5× more when scoring a wrong prediction.</li>
+              <li><strong>Rebuild the chat.</strong> The memory slots are also asked to reconstruct the conversation, especially the last few lines.</li>
+            </ul>
+
+            <h2>Limitations</h2>
+            <ul>
+              <li><strong>Fixed window.</strong> Anything older than the context window (256 tokens on Talk2Me, 96 tokens on Alpha) is simply gone.</li>
+              <li><strong>Small talk only.</strong> It was trained on everyday English chat, so it has no real knowledge and little to say outside casual conversation.</li>
+              <li><strong>Short answers.</strong> Replies are concise by design, so it cannot explain anything in depth.</li>
+            </ul>
+          </div>
         </div>
-        <div class="modal-body">
-          <p class="modal-lead">
-            Talk2Me is a 31-million-parameter chat model whose memory never grows: whatever you have said so far is squeezed into 12 fixed slots before it writes a reply.
-          </p>
-
-          <h2>One reply, in four steps</h2>
-          <div class="fig">
-            <svg viewBox="0 0 680 168" width="100%" role="img" aria-label="Chat is read, split into gist and names, stored in 12 slots, then turned into a reply">
-              <defs>
-                <marker id="t2m-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.65"/>
-                </marker>
-              </defs>
-
-              <rect x="10" y="54" width="112" height="60" rx="12" fill="rgba(128,128,128,0.10)" stroke="currentColor" stroke-opacity="0.28"/>
-              <text x="66" y="80" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">1 · Chat so far</text>
-              <text x="66" y="98" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.65">up to 96 tokens</text>
-
-              <path d="M 122 72 C 150 72, 150 38, 174 38" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-              <path d="M 122 96 C 150 96, 150 130, 174 130" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-
-              <rect x="178" y="10" width="150" height="56" rx="12" fill="rgba(59,130,246,0.12)" stroke="#3b82f6" stroke-width="1.4"/>
-              <text x="253" y="34" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2563eb">2 · 8 gist slots</text>
-              <text x="253" y="52" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.75">mood, topic, intent</text>
-
-              <rect x="178" y="102" width="150" height="56" rx="12" fill="rgba(16,185,129,0.12)" stroke="#10b981" stroke-width="1.4"/>
-              <text x="253" y="126" text-anchor="middle" font-size="12.5" font-weight="600" fill="#059669">2 · 4 name slots</text>
-              <text x="253" y="144" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.75">people, places, numbers</text>
-
-              <path d="M 328 38 C 352 38, 352 70, 372 70" fill="none" stroke="#3b82f6" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-              <path d="M 328 130 C 352 130, 352 98, 372 98" fill="none" stroke="#10b981" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-
-              <rect x="376" y="46" width="124" height="76" rx="12" fill="rgba(139,92,246,0.12)" stroke="#8b5cf6" stroke-width="1.5"/>
-              <text x="438" y="68" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7c3aed">3 · 12-slot memory</text>
-              <g transform="translate(402, 80)">
-                <rect x="0" y="0" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="21" y="0" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="42" y="0" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="63" y="0" width="17" height="8" rx="2" fill="#3b82f6"/>
-                <rect x="0" y="12" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="21" y="12" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="42" y="12" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="63" y="12" width="17" height="8" rx="2" fill="#3b82f6"/>
-                <rect x="0" y="24" width="17" height="8" rx="2" fill="#10b981"/><rect x="21" y="24" width="17" height="8" rx="2" fill="#10b981"/><rect x="42" y="24" width="17" height="8" rx="2" fill="#10b981"/><rect x="63" y="24" width="17" height="8" rx="2" fill="#10b981"/>
-              </g>
-
-              <line x1="500" y1="84" x2="528" y2="84" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-
-              <rect x="532" y="54" width="136" height="60" rx="12" fill="rgba(128,128,128,0.10)" stroke="currentColor" stroke-opacity="0.28"/>
-              <text x="600" y="80" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">4 · Reply</text>
-              <text x="600" y="98" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.65">up to 24 tokens</text>
-            </svg>
-          </div>
-
-          <ol class="steps">
-            <li><strong>Read.</strong> The encoder reads the last 96 tokens of the conversation.</li>
-            <li><strong>Split.</strong> The gist goes to 8 slots; rare or important words go to 4 slots of their own.</li>
-            <li><strong>Store.</strong> The 12 slots are all the model keeps. A long chat costs the same as a short one.</li>
-            <li><strong>Write.</strong> The decoder looks only at those slots and writes one short reply.</li>
-          </ol>
-
-          <h2>Why two streams</h2>
-          <p>Squeezing a chat into a fixed memory is cheap, but on its own it blurs names. Keeping a few slots just for names fixes that without bringing the memory back.</p>
-          <div class="fig">
-            <svg viewBox="0 0 680 232" width="100%" role="img" aria-label="A typical language model keeps every token in a growing memory, while Talk2Me compresses the chat into 12 fixed slots">
-              <!-- Row 1: typical LLM -->
-              <text x="10" y="16" font-size="11" font-weight="600" letter-spacing="0.06em" fill="#b45309" text-transform="uppercase">Typical LLM</text>
-
-              <rect x="10" y="30" width="130" height="56" rx="12" fill="rgba(128,128,128,0.10)" stroke="currentColor" stroke-opacity="0.28"/>
-              <text x="75" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">Chat so far</text>
-              <text x="75" y="71" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.65">grows without limit</text>
-
-              <path d="M 140 58 C 165 58, 165 58, 186 58" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-
-              <rect x="190" y="30" width="300" height="56" rx="12" fill="rgba(245,158,11,0.10)" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 3"/>
-              <text x="340" y="50" text-anchor="middle" font-size="12.5" font-weight="600" fill="#b45309">Memory keeps every token</text>
-              <g transform="translate(206, 60)" fill="#f59e0b">
-                <rect x="0" y="0" width="10" height="14" rx="2"/><rect x="14" y="0" width="10" height="14" rx="2"/><rect x="28" y="0" width="10" height="14" rx="2"/><rect x="42" y="0" width="10" height="14" rx="2"/><rect x="56" y="0" width="10" height="14" rx="2"/><rect x="70" y="0" width="10" height="14" rx="2"/><rect x="84" y="0" width="10" height="14" rx="2"/><rect x="98" y="0" width="10" height="14" rx="2"/><rect x="112" y="0" width="10" height="14" rx="2"/><rect x="126" y="0" width="10" height="14" rx="2"/><rect x="140" y="0" width="10" height="14" rx="2"/><rect x="154" y="0" width="10" height="14" rx="2"/><rect x="168" y="0" width="10" height="14" rx="2"/><rect x="182" y="0" width="10" height="14" rx="2"/><rect x="196" y="0" width="10" height="14" rx="2"/><rect x="210" y="0" width="10" height="14" rx="2"/><rect x="224" y="0" width="10" height="14" rx="2" opacity="0.5"/><rect x="238" y="0" width="10" height="14" rx="2" opacity="0.3"/><rect x="252" y="0" width="10" height="14" rx="2" opacity="0.15"/>
-              </g>
-
-              <path d="M 490 58 C 515 58, 515 58, 536 58" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-
-              <rect x="540" y="30" width="130" height="56" rx="12" fill="rgba(128,128,128,0.10)" stroke="currentColor" stroke-opacity="0.28"/>
-              <text x="605" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">Reply</text>
-              <text x="605" y="71" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.65">any length</text>
-
-              <line x1="10" y1="112" x2="670" y2="112" stroke="currentColor" stroke-opacity="0.12"/>
-
-              <!-- Row 2: Talk2Me -->
-              <text x="10" y="136" font-size="11" font-weight="600" letter-spacing="0.06em" fill="#7c3aed" text-transform="uppercase">Talk2Me</text>
-
-              <rect x="10" y="150" width="130" height="56" rx="12" fill="rgba(128,128,128,0.10)" stroke="currentColor" stroke-opacity="0.28"/>
-              <text x="75" y="174" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">1 · Chat so far</text>
-              <text x="75" y="191" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.65">last 96 tokens</text>
-
-              <path d="M 140 178 C 165 178, 165 178, 186 178" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-
-              <rect x="190" y="150" width="82" height="56" rx="12" fill="rgba(59,130,246,0.12)" stroke="#3b82f6" stroke-width="1.4"/>
-              <text x="231" y="174" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2563eb">2 · 8 gist</text>
-              <text x="231" y="191" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.75">mood, topic</text>
-
-              <rect x="282" y="150" width="82" height="56" rx="12" fill="rgba(16,185,129,0.12)" stroke="#10b981" stroke-width="1.4"/>
-              <text x="323" y="174" text-anchor="middle" font-size="12.5" font-weight="600" fill="#059669">2 · 4 names</text>
-              <text x="323" y="191" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.75">people, numbers</text>
-
-              <path d="M 364 178 C 382 178, 382 178, 394 178" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-
-              <rect x="398" y="150" width="92" height="56" rx="12" fill="rgba(139,92,246,0.12)" stroke="#8b5cf6" stroke-width="1.5"/>
-              <text x="444" y="170" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7c3aed">3 · 12 slots</text>
-              <g transform="translate(408, 180)">
-                <rect x="0" y="0" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="21" y="0" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="42" y="0" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="63" y="0" width="17" height="8" rx="2" fill="#3b82f6"/>
-                <rect x="0" y="12" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="21" y="12" width="17" height="8" rx="2" fill="#3b82f6"/><rect x="42" y="12" width="17" height="8" rx="2" fill="#10b981"/><rect x="63" y="12" width="17" height="8" rx="2" fill="#10b981"/>
-                <rect x="0" y="24" width="17" height="8" rx="2" fill="#10b981"/><rect x="21" y="24" width="17" height="8" rx="2" fill="#10b981"/><rect x="42" y="24" width="17" height="8" rx="2" fill="#10b981"/><rect x="63" y="24" width="17" height="8" rx="2" fill="#10b981"/>
-              </g>
-
-              <path d="M 490 178 C 515 178, 515 178, 536 178" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5" marker-end="url(#t2m-arrow)"/>
-
-              <rect x="540" y="150" width="130" height="56" rx="12" fill="rgba(128,128,128,0.10)" stroke="currentColor" stroke-opacity="0.28"/>
-              <text x="605" y="174" text-anchor="middle" font-size="12.5" font-weight="600" fill="currentColor">4 · Reply</text>
-              <text x="605" y="191" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.65">up to 24 tokens</text>
-            </svg>
-          </div>
-
-          <h2>How it was taught</h2>
-          <ul>
-            <li><strong>Hide things on purpose.</strong> During training, random slots and up to 85% of the reply are hidden, so the model learns to lean on its memory instead of copying words.</li>
-            <li><strong>Rare words matter more.</strong> Names and numbers count up to 3.5× more when scoring a wrong prediction.</li>
-            <li><strong>Rebuild the chat.</strong> The 12 slots are also asked to reconstruct the conversation, especially the last few lines.</li>
-          </ul>
-
-          <h2>Specs</h2>
-          <dl class="spec">
-            <div><dt>Size</dt><dd>31M parameters, 16k vocabulary</dd></div>
-            <div><dt>Window</dt><dd>reads 96 tokens, writes up to 24</dd></div>
-            <div><dt>Training</dt><dd>DailyDialog + SODA, ~30 min on one TPU chip</dd></div>
-            <div><dt>Runtime</dt><dd>int8, in your browser</dd></div>
-          </dl>
-
-          <h2>Limitations</h2>
-          <ul>
-            <li><strong>Short memory.</strong> Anything older than the last 96 tokens is simply gone.</li>
-            <li><strong>Small talk only.</strong> It was trained on everyday English chat, so it has no real knowledge and little to say outside casual conversation.</li>
-            <li><strong>Short answers.</strong> Replies are capped at 24 tokens, so it cannot explain anything in depth.</li>
-          </ul>
-        </div>
-      </div>
         <div class="modal-progress" aria-hidden="true"><div class="modal-progress-fill" id="aboutProgress"></div></div>
       </div>
     </div>
@@ -244,7 +226,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
           <circle cx="19" cy="14" r="11" />
           <circle cx="41" cy="14" r="11" />
         </svg>
-        <span class="inspired-text">Talk2Me</span>
+        <span class="inspired-text" id="bottomCreditText">Talk2Me</span>
       </div>
     </aside>
 
@@ -258,7 +240,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     </div>
 
     <script>
-      import { Talk2MeEngine } from '../lib/talktome/talktome-engine';
+      import { Talk2MeEngine, type Talk2MeModelId, MODEL_CONFIGS } from '../lib/talktome/talktome-engine';
       import { pickRandomPrompts } from '../lib/talktome/prompts';
       import type { DialogueTurn } from '../lib/talktome/tokenizer';
 
@@ -268,29 +250,42 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         { label: 'creative 0.95', temperature: 0.95 },
       ] as const;
 
-      const engine = new Talk2MeEngine();
+      const engines: Record<Talk2MeModelId, Talk2MeEngine> = {
+        v25: new Talk2MeEngine('v25'),
+        v01: new Talk2MeEngine('v01'),
+      };
+
+      let currentModelId: Talk2MeModelId = 'v25';
+      const getEngine = () => engines[currentModelId];
+
       const turns: DialogueTurn[] = [];
       let isGenerating = false;
       let modeIdx = 0;
+      let lastCtxCount = 0;
 
+      const heroTitle = document.getElementById('heroTitle') as HTMLHeadingElement;
+      const bottomCreditText = document.getElementById('bottomCreditText') as HTMLSpanElement;
+      const modelSelect = document.getElementById('modelSelect') as HTMLSelectElement;
       const statusText = document.getElementById('statusText') as HTMLSpanElement;
       const loadModelBtn = document.getElementById('loadModelBtn') as HTMLButtonElement;
       const progressTrack = document.getElementById('progressTrack') as HTMLDivElement;
       const progressFill = document.getElementById('progressFill') as HTMLDivElement;
       const ctxBadge = document.getElementById('ctxBadge') as HTMLSpanElement;
-
       const messagesPane = document.getElementById('messagesPane') as HTMLDivElement;
       const emptyState = document.getElementById('emptyState') as HTMLDivElement;
       const chatThread = document.getElementById('chatThread') as HTMLDivElement;
       const promptsGrid = document.getElementById('promptsGrid') as HTMLDivElement;
       const shufflePromptsBtn = document.getElementById('shufflePromptsBtn') as HTMLButtonElement;
-
       const clearChatBtn = document.getElementById('clearChatBtn') as HTMLButtonElement;
       const tempCycleBtn = document.getElementById('tempCycleBtn') as HTMLButtonElement;
       const aboutOpenBtn = document.getElementById('aboutOpenBtn') as HTMLButtonElement;
       const aboutCloseBtn = document.getElementById('aboutCloseBtn') as HTMLButtonElement;
       const aboutModal = document.getElementById('aboutModal') as HTMLDivElement;
-
+      const aboutModalLead = document.getElementById('aboutModalLead') as HTMLParagraphElement;
+      const svgCtxText = document.getElementById('svgCtxText') as SVGTextElement | null;
+      const svgSemTitle = document.getElementById('svgSemTitle') as SVGTextElement | null;
+      const svgEntTitle = document.getElementById('svgEntTitle') as SVGTextElement | null;
+      const svgMemTitle = document.getElementById('svgMemTitle') as SVGTextElement | null;
       const chatForm = document.getElementById('chatForm') as HTMLFormElement;
       const promptInput = document.getElementById('promptInput') as HTMLTextAreaElement;
       const sendBtn = document.getElementById('sendBtn') as HTMLButtonElement;
@@ -301,6 +296,42 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         progressFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
         const showTrack = pct > 0 && pct < 100 && !isError;
         progressTrack.classList.toggle('hidden', !showTrack);
+      }
+
+      function syncModelUI(): void {
+        const spec = MODEL_CONFIGS[currentModelId];
+        const eng = getEngine();
+        const maxCtx = eng.ctxLen;
+
+        heroTitle.textContent = spec.label;
+        bottomCreditText.textContent = spec.label;
+        promptInput.placeholder = `Message ${spec.label}…`;
+        ctxBadge.textContent = `${lastCtxCount} / ${maxCtx} tok`;
+
+        if (currentModelId === 'v25') {
+          aboutModalLead.textContent =
+            'Talk2Me is a 43.8-million-parameter chat model whose memory never grows: whatever you have said so far is squeezed into 256 fixed slots (128 semantic + 128 entity) before it writes a reply.';
+          if (svgCtxText) svgCtxText.textContent = 'up to 256 tokens';
+          if (svgSemTitle) svgSemTitle.textContent = '2 · 128 gist slots';
+          if (svgEntTitle) svgEntTitle.textContent = '2 · 128 name slots';
+          if (svgMemTitle) svgMemTitle.textContent = '3 · 256-slot memory';
+        } else {
+          aboutModalLead.textContent =
+            'Talk2Me (Alpha) is a 31-million-parameter chat model whose memory never grows: whatever you have said so far is squeezed into 12 fixed slots (8 semantic + 4 entity) before it writes a reply.';
+          if (svgCtxText) svgCtxText.textContent = 'up to 96 tokens';
+          if (svgSemTitle) svgSemTitle.textContent = '2 · 8 gist slots';
+          if (svgEntTitle) svgEntTitle.textContent = '2 · 4 name slots';
+          if (svgMemTitle) svgMemTitle.textContent = '3 · 12-slot memory';
+        }
+
+        if (eng.isReady) {
+          setStatus(100, `${spec.label} ready`);
+          loadModelBtn.classList.add('hidden');
+        } else {
+          setStatus(0, `${spec.label} not loaded (~${spec.approxSizeMb} MB) — loads on click or first message`);
+          loadModelBtn.classList.remove('hidden');
+          loadModelBtn.disabled = false;
+        }
       }
 
       function waitForOrtGlobal(timeoutMs = 15000): Promise<void> {
@@ -323,19 +354,25 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
       }
 
       async function bootEngine(): Promise<boolean> {
-        if (engine.isReady) return true;
+        const eng = getEngine();
+        const spec = MODEL_CONFIGS[currentModelId];
+        if (eng.isReady) return true;
         loadModelBtn.disabled = true;
+        modelSelect.disabled = true;
         try {
           setStatus(2, 'waiting for onnxruntime-web…');
           await waitForOrtGlobal();
-          await engine.init((pct, text) => setStatus(pct, text));
+          await eng.init((pct, text) => setStatus(pct, `${spec.label}: ${text}`));
           loadModelBtn.classList.add('hidden');
+          ctxBadge.textContent = `${lastCtxCount} / ${eng.ctxLen} tok`;
           return true;
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           setStatus(0, `error: ${msg}`, true);
           loadModelBtn.disabled = false;
           return false;
+        } finally {
+          modelSelect.disabled = false;
         }
       }
 
@@ -363,6 +400,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         row.append(bubble, metaEl);
         chatThread.appendChild(row);
         messagesPane.scrollTop = messagesPane.scrollHeight;
+
         return { bodyEl, metaEl };
       }
 
@@ -370,8 +408,12 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         const text = promptInput.value.trim();
         if (!text || isGenerating) return;
 
+        const eng = getEngine();
+        const spec = MODEL_CONFIGS[currentModelId];
+
         isGenerating = true;
         sendBtn.disabled = true;
+        modelSelect.disabled = true;
         promptInput.value = '';
         promptInput.style.height = 'auto';
 
@@ -380,7 +422,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
         const { bodyEl, metaEl } = appendMessage(
           'assistant',
-          engine.isReady ? '…' : 'loading model…'
+          eng.isReady ? '…' : `loading ${spec.label}…`
         );
 
         const ready = await bootEngine();
@@ -390,6 +432,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
           bodyEl.classList.add('is-error');
           isGenerating = false;
           sendBtn.disabled = false;
+          modelSelect.disabled = false;
           return;
         }
 
@@ -397,7 +440,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         const temperature = SAMPLING_MODES[modeIdx].temperature;
 
         try {
-          const result = await engine.generateReply(turns, {
+          const result = await eng.generateReply(turns, {
             temperature,
             topP: 0.9,
             repetitionPenalty: temperature > 0 ? 1.15 : 1.0,
@@ -410,12 +453,13 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
           const finalReply = result.replyText || '(empty output)';
           bodyEl.textContent = finalReply;
           turns.push({ role: 'assistant', text: finalReply });
-          ctxBadge.textContent = `${result.ctxTokenCount} / 96 tok`;
 
+          lastCtxCount = result.ctxTokenCount;
+          ctxBadge.textContent = `${result.ctxTokenCount} / ${result.ctxMaxLen} tok`;
           const entPart = result.entities.length
-            ? `entities: ${result.entities.join(', ')} · `
+            ? `entities: ${result.entities.slice(0, 6).join(', ')} · `
             : '';
-          metaEl.textContent = `${entPart}${result.tokenIds.length} tok · ${result.elapsedMs} ms`;
+          metaEl.textContent = `${spec.label} · ${entPart}${result.tokenIds.length} tok · ${result.elapsedMs} ms`;
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           bodyEl.textContent = `Generation error: ${msg}`;
@@ -423,6 +467,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         } finally {
           isGenerating = false;
           sendBtn.disabled = false;
+          modelSelect.disabled = false;
           promptInput.focus();
           messagesPane.scrollTop = messagesPane.scrollHeight;
         }
@@ -474,6 +519,12 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         }
       });
 
+      modelSelect.addEventListener('change', () => {
+        if (isGenerating) return;
+        currentModelId = modelSelect.value as Talk2MeModelId;
+        syncModelUI();
+      });
+
       loadModelBtn.addEventListener('click', () => {
         void bootEngine();
       });
@@ -488,10 +539,11 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
       clearChatBtn.addEventListener('click', () => {
         if (isGenerating) return;
         turns.length = 0;
+        lastCtxCount = 0;
         chatThread.innerHTML = '';
         chatThread.classList.add('hidden');
         emptyState.classList.remove('hidden');
-        ctxBadge.textContent = '0 / 96 tok';
+        ctxBadge.textContent = `0 / ${getEngine().ctxLen} tok`;
         renderSamplePrompts();
         promptInput.focus();
       });
@@ -513,6 +565,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         promptInput.style.height = `${Math.min(promptInput.scrollHeight, 130)}px`;
       });
 
+      syncModelUI();
       renderSamplePrompts();
       promptInput.focus();
     </script>
@@ -634,6 +687,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     pointer-events: none;
     border-top: 1px solid rgba(0, 0, 0, 0.08);
   }
+
   .stripe-block { flex: 1; height: 100%; }
   .stripe-white { background-color: #ffffff; border: 1px solid #e4e4e7; }
   .stripe-black { background-color: #000000; }
@@ -726,7 +780,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     background: #fafafa;
   }
 
-  /* Chat Messages (Top-down normal flow) */
+  /* Chat Messages */
   .chat-thread {
     display: flex;
     flex-direction: column;
@@ -875,7 +929,15 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     gap: 8px;
   }
 
-  .pill-mini-btn {
+  .composer-left-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .pill-mini-btn,
+  .pill-mini-select {
     font-family: inherit;
     font-size: 0.76rem;
     font-weight: 500;
@@ -888,14 +950,17 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     cursor: pointer;
     white-space: nowrap;
     transition: border-color 0.15s ease, background-color 0.15s ease;
+    outline: none;
   }
 
-  .pill-mini-btn:hover {
+  .pill-mini-btn:hover,
+  .pill-mini-select:hover {
     border-color: #000000;
     background: #fafafa;
   }
 
-  .pill-mini-btn:disabled {
+  .pill-mini-btn:disabled,
+  .pill-mini-select:disabled {
     opacity: 0.45;
     cursor: not-allowed;
   }
@@ -965,14 +1030,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     margin-top: 6px;
   }
 
-  .pill-badge {
-    display: inline-block;
-    font-size: 0.72rem;
-    padding: 3px 10px;
-    border: 1px solid #000000;
-    border-radius: 999px;
-  }
-
   .modal-close {
     font-family: inherit;
     font-size: 1.15rem;
@@ -1021,7 +1078,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     gap: 6px;
   }
 
-
   .modal-body h2:not(:first-of-type) {
     margin-top: 14px;
   }
@@ -1060,24 +1116,33 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     font-weight: 500;
   }
 
-  .spec {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 18px;
-    row-gap: 6px;
-    font-size: 0.82rem;
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
   }
 
-  .spec div {
-    display: contents;
+  .cmp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    text-align: left;
   }
 
-  .spec dt {
-    color: #71717a;
+  .cmp-table th,
+  .cmp-table td {
+    padding: 8px 11px;
+    border-bottom: 1px solid #e4e4e7;
   }
 
-  .spec dd {
-    color: #27272a;
+  .cmp-table th {
+    background: #fafafa;
+    color: #000000;
+    font-weight: 500;
+  }
+
+  .cmp-table tr:last-child td {
+    border-bottom: none;
   }
 
   .modal-frame {
@@ -1085,7 +1150,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     width: min(740px, 100%);
   }
 
-  /* The card scrolls; the frame wraps it so the bar can sit alongside */
   .modal-frame .modal-card {
     width: 100%;
   }
@@ -1184,6 +1248,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     }
 
     .pill-mini-btn,
+    .pill-mini-select,
     .send-pill {
       min-height: 36px;
     }
