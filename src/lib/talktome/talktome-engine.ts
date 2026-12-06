@@ -1,9 +1,8 @@
 /**
  * Talk2Me — Client-Side Latent Encoder-Decoder ONNX Runtime Engine
  * ───────────────────────────────────────────────────────────────────────────
- * Supports switching between:
- *   - `v25` ("Talk2Me")         -> `/Talk2Me/t2m-v25/...` (ctx_len=256, 256 slots, 43.79M)
- *   - `v01` ("Talk2Me (Alpha)") -> `/Talk2Me/talktomev01/...` (ctx_len=96, 12 slots, 31M)
+ * Runs `Talk2Me, Rosalia` (`/Talk2Me/talktome-rosalia/...`, ctx_len=1024,
+ * 64 latent slots, ~18M params) locally in the browser via ONNX Runtime Web.
  */
 
 import { ORT_SCRIPT_URL } from '../nextwbc/onnx-backend';
@@ -16,13 +15,13 @@ import {
 
 export { ORT_SCRIPT_URL };
 
-export type Talk2MeModelId = 'v25' | 'v01';
+export type Talk2MeModelId = 'rosalia';
 
 export interface Talk2MeModelSpec {
   readonly id: Talk2MeModelId;
   readonly label: string;
   readonly basePath: string;
-  readonly configUrl: string;
+  readonly configUrl?: string;
   readonly bpeModelUrl: string;
   readonly encoderUrl: string;
   readonly decoderUrl: string;
@@ -33,40 +32,25 @@ export interface Talk2MeModelSpec {
   readonly defaultMEnt: number;
   readonly defaultVocabSize: number;
   readonly approxSizeMb: number;
+  readonly fixedPrefix: boolean;
 }
 
 export const MODEL_CONFIGS: Record<Talk2MeModelId, Talk2MeModelSpec> = {
-  v25: {
-    id: 'v25',
-    label: 'Talk2Me',
-    basePath: '/Talk2Me/t2m-v25',
-    configUrl: '/Talk2Me/t2m-v25/talk2me_v25_1chip_meta.json',
-    bpeModelUrl: '/Talk2Me/t2m-v25/talk2me_v25_bpe.model',
-    encoderUrl: '/Talk2Me/t2m-v25/talk2me_v25_1chip_encoder_int8.onnx',
-    decoderUrl: '/Talk2Me/t2m-v25/talk2me_v25_1chip_decoder_int8.onnx',
-    defaultCtxLen: 256,
+  rosalia: {
+    id: 'rosalia',
+    label: 'Talk2Me, Rosalia',
+    basePath: '/Talk2Me/talktome-rosalia',
+    bpeModelUrl: '/Talk2Me/talktome-rosalia/talk2me_rosalia_bpe.model',
+    encoderUrl: '/Talk2Me/talktome-rosalia/talk2me_rosalia_encoder_int8.onnx',
+    decoderUrl: '/Talk2Me/talktome-rosalia/talk2me_rosalia_decoder_int8.onnx',
+    defaultCtxLen: 1024,
     defaultTgtLen: 48,
-    defaultDModel: 384,
-    defaultKSem: 128,
-    defaultMEnt: 128,
-    defaultVocabSize: 24000,
-    approxSizeMb: 46,
-  },
-  v01: {
-    id: 'v01',
-    label: 'Talk2Me (Alpha)',
-    basePath: '/Talk2Me/talktomev01',
-    configUrl: '/Talk2Me/talktomev01/web_tokenizer_config.json',
-    bpeModelUrl: '/Talk2Me/talktomev01/dd_soda_v24_bpe.model',
-    encoderUrl: '/Talk2Me/talktomev01/latent_v24_encoder_int8.onnx',
-    decoderUrl: '/Talk2Me/talktomev01/latent_v24_decoder_int8.onnx',
-    defaultCtxLen: 96,
-    defaultTgtLen: 24,
-    defaultDModel: 384,
-    defaultKSem: 8,
-    defaultMEnt: 4,
-    defaultVocabSize: 16000,
-    approxSizeMb: 76,
+    defaultDModel: 256,
+    defaultKSem: 32,
+    defaultMEnt: 32,
+    defaultVocabSize: 12000,
+    approxSizeMb: 38,
+    fixedPrefix: true,
   },
 };
 
@@ -252,7 +236,7 @@ export class Talk2MeEngine {
   private decSession: OrtSession | null = null;
   private initPromise: Promise<void> | null = null;
 
-  constructor(modelId: Talk2MeModelId = 'v25') {
+  constructor(modelId: Talk2MeModelId = 'rosalia') {
     this.modelId = modelId;
   }
 
@@ -269,16 +253,19 @@ export class Talk2MeEngine {
   }
 
   private async loadTokenizerConfig(): Promise<Talk2MeConfig> {
-    const res = await fetch(this.spec.configUrl);
-    if (!res.ok) {
-      throw new Error(`Failed to fetch config ${this.spec.configUrl} (${res.status})`);
+    let merged: Record<string, unknown> = {};
+    if (this.spec.configUrl) {
+      const res = await fetch(this.spec.configUrl);
+      if (!res.ok) {
+        throw new Error(`Failed to fetch config ${this.spec.configUrl} (${res.status})`);
+      }
+      const rawJson = (await res.json()) as Record<string, unknown>;
+      const nestedCfg =
+        typeof rawJson.config === 'object' && rawJson.config !== null
+          ? (rawJson.config as Record<string, unknown>)
+          : {};
+      merged = { ...nestedCfg, ...rawJson };
     }
-    const rawJson = (await res.json()) as Record<string, unknown>;
-    const nestedCfg =
-      typeof rawJson.config === 'object' && rawJson.config !== null
-        ? (rawJson.config as Record<string, unknown>)
-        : {};
-    const merged: Record<string, unknown> = { ...nestedCfg, ...rawJson };
 
     let pieces = Array.isArray(merged.pieces) ? (merged.pieces as string[]) : undefined;
     if (!pieces || pieces.length === 0) {
@@ -392,7 +379,7 @@ export class Talk2MeEngine {
         ? 'prefix_ids'
         : decInputNames[0] ?? 'prefix';
 
-    const isFixedPrefix = this.modelId === 'v25';
+    const isFixedPrefix = this.spec.fixedPrefix;
     const prefixBuf = new BigInt64Array(cfg.tgt_len);
     prefixBuf.fill(BigInt(cfg.pad_id));
     prefixBuf[0] = BigInt(cfg.bos_id);
@@ -446,7 +433,7 @@ export class Talk2MeEngine {
         options
       );
 
-      if (nextId === cfg.eou_id) break;
+      if (nextId === cfg.eou_id || nextId === 5) break;
 
       generated.push(nextId);
       if (isFixedPrefix) {
