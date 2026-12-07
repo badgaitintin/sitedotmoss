@@ -1,5 +1,5 @@
 ---
-// src/pages/talktome.astro — Single-Circle Chat UI with Curved Edge Trigger Splitting into 2-Circle Venn About
+// src/pages/talktome.astro — Chat-style Talk2Me UI (desktop + mobile), About in a modal
 import '@fontsource/google-sans-flex';
 import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 ---
@@ -23,191 +23,122 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     <!-- TOP-RIGHT: NAVIGATION -->
     <nav class="corner top-right">
       <ul class="nav-list">
-        <li><a href="/">back</a></li>
-        <li><button type="button" id="toggleAboutNavBtn" class="nav-btn">about</button></li>
+        <li><a href="/" class="nav-btn">back</a></li>
+        <li><button type="button" id="aboutBtn" class="nav-btn">about</button></li>
         <li><button type="button" id="clearChatBtn" class="nav-btn">new chat</button></li>
       </ul>
     </nav>
 
-    <!-- MAIN STAGE -->
-    <main class="venn-stage" id="mainStage">
-      <div class="venn-frame">
-        <!-- LANDSCAPE SVG: 2 overlapping circles at cx=800 (look like 1 circle in Chat, split to 560 & 1040 in About) -->
-        <svg class="venn-svg venn-svg-landscape" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <defs>
-            <!-- Outer right arc of the center circle (r=420, cx=800, cy=450) for curved "let's talk2me" button -->
-            <path id="arcEdgeBtnL" d="M 1164,240 A 420,420 0 0,1 1164,660" fill="none" />
-          </defs>
+    <div class="app">
+      <!-- CHAT AREA -->
+      <main class="chat" id="chatScroll">
+        <div class="chat-inner">
+          <div class="empty-state" id="emptyState">
+            <h1 id="heroTitle">Talk2Me, Rosalia</h1>
+            <p class="subtitle">Small Talk</p>
 
-          <circle cx="800" cy="450" r="420" class="venn-circle split-circle-left" />
-          <circle cx="800" cy="450" r="420" class="venn-circle split-circle-right" />
-
-          <!-- Curved edge trigger (visible in Chat mode) -->
-          <g id="edgeTriggerL" class="edge-trigger" role="button" tabindex="0" aria-label="Open Talk2Me details">
-            <text class="venn-text-curved hover-link" dy="-16">
-              <textPath href="#arcEdgeBtnL" startOffset="50%" text-anchor="middle">
-                let's talk2me ↗
-              </textPath>
-            </text>
-          </g>
-        </svg>
-
-        <!-- PORTRAIT SVG: 2 overlapping circles at cy=800 (split up/down on mobile) -->
-        <svg class="venn-svg venn-svg-portrait" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <defs>
-            <path id="arcEdgeBtnP" d="M 240,1164 A 420,420 0 0,0 660,1164" fill="none" />
-          </defs>
-
-          <circle cx="450" cy="800" r="420" class="venn-circle split-circle-top" />
-          <circle cx="450" cy="800" r="420" class="venn-circle split-circle-bottom" />
-
-          <g id="edgeTriggerP" class="edge-trigger" role="button" tabindex="0" aria-label="Open Talk2Me details">
-            <text class="venn-text-curved-p hover-link" dy="38">
-              <textPath href="#arcEdgeBtnP" startOffset="50%" text-anchor="middle">
-                let's talk2me ↗
-              </textPath>
-            </text>
-          </g>
-        </svg>
-
-        <!-- STATE 1: SINGLE-CIRCLE NORMAL CHAT UI -->
-        <section class="chat-in-circle" id="chatPanel" aria-label="Talk2Me, Rosalia Chat">
-          <div class="messages-pane" id="messagesPane" aria-live="polite">
-            <div class="empty-state" id="emptyState">
-              <h1 id="heroTitle">Talk2Me, Rosalia</h1>
-              <p class="subtitle">Small Talk</p>
-
-              <div class="starter-box">
-                <div class="starter-head">
-                  <span>try a small-talk prompt</span>
-                  <button type="button" id="shufflePromptsBtn" class="pill-mini-btn">shuffle</button>
-                </div>
-                <div class="prompts-grid" id="promptsGrid"></div>
+            <div class="starter-box">
+              <div class="starter-head">
+                <span>try a small-talk prompt</span>
+                <button type="button" id="shufflePromptsBtn" class="pill-mini-btn">shuffle</button>
               </div>
-            </div>
-
-            <div class="chat-thread hidden" id="chatThread"></div>
-          </div>
-
-          <div class="composer-dock">
-            <div class="status-bar" id="statusBar">
-              <div class="status-line">
-                <span id="statusText">Talk2Me, Rosalia not loaded — loads on click or send</span>
-                <div class="status-right">
-                  <span class="ctx-counter" id="ctxBadge">0 / 1024 tok</span>
-                  <button type="button" id="loadModelBtn" class="pill-mini-btn">load</button>
-                </div>
-              </div>
-              <div class="progress-track hidden" id="progressTrack">
-                <div class="progress-fill" id="progressFill"></div>
-              </div>
-            </div>
-
-            <form class="composer-box" id="chatForm">
-              <textarea
-                id="promptInput"
-                rows="1"
-                placeholder="Message Talk2Me, Rosalia…"
-                autocomplete="off"
-              ></textarea>
-              <div class="composer-actions">
-                <div class="composer-left-controls">
-                  <span class="model-tag">Talk2Me, Rosalia</span>
-                  <button type="button" id="tempCycleBtn" class="pill-mini-btn" title="Cycle sampling mode">greedy</button>
-                </div>
-                <button type="submit" id="sendBtn" class="send-pill">send</button>
-              </div>
-            </form>
-          </div>
-        </section>
-
-        <!-- STATE 2: SPLIT 2-CIRCLE VENN DETAILS (Left: Main Topic, Right: Details) -->
-        <section class="venn-about-layer hidden" id="aboutPanel" aria-label="Talk2Me Overview and Specifications">
-          <!-- CENTER INTERSECTION TITLE (like experience / project in index.astro) -->
-          <div class="about-lens-center">
-            <span class="about-lens-title">Talk2Me</span>
-            <span class="about-lens-sub">Gen 1 · R-Series</span>
-            <button type="button" id="backToChatBtn" class="pill-mini-btn back-chat-btn">← back to chat</button>
-          </div>
-
-          <!-- LEFT CIRCLE: MAIN TOPIC -->
-          <div class="about-circle about-left">
-            <div class="about-scroll">
-              <h1 class="about-h1">Talk2Me</h1>
-              <p class="about-tagline">Less explaining. More talking. More human.</p>
-
-              <p class="about-p">
-                Talk2Me is a lightweight conversational AI model built specifically for natural, everyday conversations.
-              </p>
-              <p class="about-p">
-                It focuses on understanding context, remembering relevant details, and responding in a friendly, natural way. No unnecessary explanations or long-winded answers. Just conversations that feel more like talking to a friend.
-              </p>
-              <p class="about-p">
-                People aren't good at everything. We all have our own strengths. AI doesn't have to be good at everything either. Talk2Me is built around that idea: focusing on what it does best, making conversations feel more natural.
-              </p>
+              <div class="prompts-grid" id="promptsGrid"></div>
             </div>
           </div>
 
-          <!-- RIGHT CIRCLE: DETAILS (R-SERIES & SHARED SPECS) -->
-          <div class="about-circle about-right">
-            <div class="about-scroll">
-              <h2 class="about-h2">Talk2Me Gen 1 — R-Series</h2>
-              <p class="about-sub">
-                The R-Series comes in three model sizes, each designed for natural, everyday conversations.
-              </p>
+          <div class="chat-thread hidden" id="chatThread" aria-live="polite"></div>
+        </div>
+      </main>
 
-              <div class="rseries-list">
-                <article class="rseries-item">
-                  <h3>Talk2Me, Rosalia</h3>
-                  <p class="rseries-meta">Extra Small · ~18M Parameters</p>
-                  <ul>
-                    <li>Model dimension: 256 · Attention heads: 4</li>
-                    <li>Encoder layers: 6 · Decoder layers: 4</li>
-                    <li>Semantic slots: 32 · Entity slots: 32 · Latent dim: 8</li>
-                    <li>Vocabulary: 12,000 tokens · 400,000 dialogue pairs</li>
-                  </ul>
-                </article>
-
-                <article class="rseries-item">
-                  <h3>Talk2Me, Rose</h3>
-                  <p class="rseries-meta">Small · ~38M Parameters</p>
-                  <ul>
-                    <li>Model dimension: 384 · Attention heads: 6</li>
-                    <li>Encoder layers: 8 · Decoder layers: 4</li>
-                    <li>Semantic slots: 64 · Entity slots: 64 · Latent dim: 12</li>
-                    <li>Vocabulary: 16,000 tokens · 720,000 dialogue pairs</li>
-                  </ul>
-                </article>
-
-                <article class="rseries-item">
-                  <h3>Talk2Me, Robyn</h3>
-                  <p class="rseries-meta">Medium · ~80M Parameters</p>
-                  <ul>
-                    <li>Model dimension: 512 · Attention heads: 8</li>
-                    <li>Encoder layers: 10 · Decoder layers: 6</li>
-                    <li>Semantic slots: 128 · Entity slots: 128 · Latent dim: 16</li>
-                    <li>Vocabulary: 24,000 tokens · 1,200,000 dialogue pairs</li>
-                  </ul>
-                </article>
-              </div>
-
-              <h2 class="about-h2" style="margin-top: 8px;">Shared Specifications</h2>
-              <ul class="shared-list">
-                <li>Architecture: Encoder–Decoder Transformer</li>
-                <li>Tokenizer: SentencePiece</li>
-                <li>Max context: 1,024 tokens · Max target: 48 tokens</li>
-                <li>Dropout: 0.1 · Training datasets: 8 conversational datasets</li>
-                <li>Knowledge distillation: Qwen3.5-9B (70% distilled / 30% real)</li>
-              </ul>
-
-              <p class="about-closing">
-                All three models share the same goal: making everyday conversations feel natural, friendly, and engaging.
-              </p>
-            </div>
+      <!-- COMPOSER -->
+      <footer class="composer-wrap">
+        <div class="status-bar">
+          <span id="statusText">Talk2Me, Rosalia not loaded — loads on click or send</span>
+          <div class="status-right">
+            <span class="ctx-counter" id="ctxBadge">0 / 1024 tok</span>
+            <button type="button" id="loadModelBtn" class="pill-mini-btn">load</button>
           </div>
-        </section>
+        </div>
+        <div class="progress-track hidden" id="progressTrack">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <form class="composer" id="chatForm">
+          <textarea
+            id="promptInput"
+            rows="1"
+            placeholder="Message Talk2Me, Rosalia…"
+            autocomplete="off"
+          ></textarea>
+          <div class="composer-actions">
+            <div class="composer-left-controls">
+              <button type="button" id="modelCycleBtn" class="pill-mini-btn" title="Switch model">Talk2Me, Rosalia</button>
+              <button type="button" id="tempCycleBtn" class="pill-mini-btn" title="Cycle sampling mode">greedy</button>
+            </div>
+            <button type="submit" id="sendBtn" class="send-pill">send</button>
+          </div>
+        </form>
+      </footer>
+    </div>
+
+    <!-- ABOUT MODAL -->
+    <dialog id="aboutModal" class="about-modal" aria-labelledby="aboutTitle">
+      <div class="about-head">
+        <h2 id="aboutTitle" class="about-title">Talk2Me</h2>
+        <button type="button" id="closeAboutBtn" class="pill-mini-btn" aria-label="Close">close</button>
       </div>
-    </main>
+
+      <p class="about-tagline">Less explaining. More talking. More human.</p>
+
+      <p class="about-p">
+        Talk2Me is a lightweight conversational AI model built specifically for natural, everyday conversations.
+      </p>
+      <p class="about-p">
+        It focuses on understanding context, remembering relevant details, and responding in a friendly, natural way. No unnecessary explanations or long-winded answers. Just conversations that feel more like talking to a friend.
+      </p>
+      <p class="about-p">
+        People aren't good at everything. We all have our own strengths. AI doesn't have to be good at everything either. Talk2Me is built around that idea: focusing on what it does best, making conversations feel more natural.
+      </p>
+
+      <h3 class="about-h2">Gen 1 — R-Series</h3>
+      <p class="about-p">The R-Series comes in two active model sizes, designed for natural, everyday conversations.</p>
+
+      <div class="rseries-list">
+        <article class="rseries-item">
+          <h4>Talk2Me, Rosalia</h4>
+          <p class="rseries-meta">Extra Small · ~18M Parameters</p>
+          <ul>
+            <li>Model dimension: 256 · Attention heads: 4</li>
+            <li>Encoder layers: 6 · Decoder layers: 4</li>
+            <li>Semantic slots: 32 · Entity slots: 32 · Latent dim: 8</li>
+            <li>Vocabulary: 12,000 tokens · 400,000 dialogue pairs</li>
+          </ul>
+        </article>
+
+        <article class="rseries-item">
+          <h4>Talk2Me, Robyn</h4>
+          <p class="rseries-meta">Small-Medium · ~40.2M Parameters</p>
+          <ul>
+            <li>Model dimension: 384 · Attention heads: 6</li>
+            <li>Encoder layers: 8 · Decoder layers: 4</li>
+            <li>Semantic slots: 64 · Entity slots: 64 · Latent dim: 12</li>
+            <li>Vocabulary: 16,000 tokens · 1.54M pretraining pairs + post-training</li>
+          </ul>
+        </article>
+      </div>
+
+      <h3 class="about-h2">Shared Specifications</h3>
+      <ul class="shared-list">
+        <li>Architecture: Encoder–Decoder Transformer</li>
+        <li>Tokenizer: SentencePiece BPE</li>
+        <li>Max context: 1,024 tokens · Max target: 48 tokens</li>
+        <li>Decoding: Repetition penalty 1.25 (≥3 chars) · 3-gram blocking</li>
+      </ul>
+
+      <p class="about-closing">
+        All models share the same goal: making everyday conversations feel natural, friendly, and engaging.
+      </p>
+    </dialog>
 
     <!-- BOTTOM-LEFT: MINI DIAGRAM + LABEL -->
     <aside class="corner bottom-left">
@@ -240,24 +171,37 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         { label: 'creative 0.95', temperature: 0.95 },
       ] as const;
 
-      const engine = new Talk2MeEngine('rosalia');
-      const spec = MODEL_CONFIGS.rosalia;
+      // Model selection. Engines are cached so switching back doesn't re-download.
+      const MODEL_ORDER = ['rosalia', 'robyn'] as const;
+      type ModelId = (typeof MODEL_ORDER)[number];
+
+      const engines = new Map<ModelId, Talk2MeEngine>();
+      function getEngine(id: ModelId): Talk2MeEngine {
+        let e = engines.get(id);
+        if (!e) {
+          e = new Talk2MeEngine(id);
+          engines.set(id, e);
+        }
+        return e;
+      }
+
+      let modelSelIdx = 0;
+      let currentModelId: ModelId = MODEL_ORDER[modelSelIdx];
+      let engine = getEngine(currentModelId);
+      let spec = MODEL_CONFIGS[currentModelId];
 
       const turns: DialogueTurn[] = [];
       let isGenerating = false;
       let modeIdx = 0;
       let lastCtxCount = 0;
-      let isSplitMode = false;
-      let splitTimer: ReturnType<typeof setTimeout> | null = null;
 
-      const mainStage = document.getElementById('mainStage') as HTMLElement;
-      const chatPanel = document.getElementById('chatPanel') as HTMLElement;
-      const aboutPanel = document.getElementById('aboutPanel') as HTMLElement;
-      const edgeTriggerL = document.getElementById('edgeTriggerL') as unknown as SVGGElement;
-      const edgeTriggerP = document.getElementById('edgeTriggerP') as unknown as SVGGElement;
-      const toggleAboutNavBtn = document.getElementById('toggleAboutNavBtn') as HTMLButtonElement;
-      const backToChatBtn = document.getElementById('backToChatBtn') as HTMLButtonElement;
+      // Touch devices: Enter inserts a newline, the send button sends.
+      const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
 
+      const chatScroll = document.getElementById('chatScroll') as HTMLElement;
+      const aboutModal = document.getElementById('aboutModal') as HTMLDialogElement;
+      const aboutBtn = document.getElementById('aboutBtn') as HTMLButtonElement;
+      const closeAboutBtn = document.getElementById('closeAboutBtn') as HTMLButtonElement;
       const heroTitle = document.getElementById('heroTitle') as HTMLHeadingElement;
       const bottomCreditText = document.getElementById('bottomCreditText') as HTMLSpanElement;
       const statusText = document.getElementById('statusText') as HTMLSpanElement;
@@ -265,79 +209,34 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
       const progressTrack = document.getElementById('progressTrack') as HTMLDivElement;
       const progressFill = document.getElementById('progressFill') as HTMLDivElement;
       const ctxBadge = document.getElementById('ctxBadge') as HTMLSpanElement;
-      const messagesPane = document.getElementById('messagesPane') as HTMLDivElement;
       const emptyState = document.getElementById('emptyState') as HTMLDivElement;
       const chatThread = document.getElementById('chatThread') as HTMLDivElement;
       const promptsGrid = document.getElementById('promptsGrid') as HTMLDivElement;
       const shufflePromptsBtn = document.getElementById('shufflePromptsBtn') as HTMLButtonElement;
       const clearChatBtn = document.getElementById('clearChatBtn') as HTMLButtonElement;
       const tempCycleBtn = document.getElementById('tempCycleBtn') as HTMLButtonElement;
+      const modelCycleBtn = document.getElementById('modelCycleBtn') as HTMLButtonElement;
       const chatForm = document.getElementById('chatForm') as HTMLFormElement;
       const promptInput = document.getElementById('promptInput') as HTMLTextAreaElement;
       const sendBtn = document.getElementById('sendBtn') as HTMLButtonElement;
 
-      function setMode(split: boolean): void {
-        if (splitTimer) {
-          clearTimeout(splitTimer);
-          splitTimer = null;
-        }
-        isSplitMode = split;
-        toggleAboutNavBtn.textContent = split ? '✕' : 'about';
-
-        if (split) {
-          mainStage.classList.add('fade-chat-out');
-          splitTimer = setTimeout(() => {
-            chatPanel.classList.add('hidden');
-            mainStage.classList.remove('fade-chat-out');
-            mainStage.classList.add('venn-split');
-            splitTimer = setTimeout(() => {
-              aboutPanel.classList.remove('hidden');
-              requestAnimationFrame(() => mainStage.classList.add('about-visible'));
-            }, 420);
-          }, 220);
-        } else {
-          mainStage.classList.remove('about-visible');
-          splitTimer = setTimeout(() => {
-            aboutPanel.classList.add('hidden');
-            mainStage.classList.remove('venn-split');
-            splitTimer = setTimeout(() => {
-              chatPanel.classList.remove('hidden');
-              promptInput.focus();
-            }, 420);
-          }, 220);
-        }
+      function scrollToBottom(): void {
+        chatScroll.scrollTop = chatScroll.scrollHeight;
       }
-
-      edgeTriggerL?.addEventListener('click', () => setMode(true));
-      edgeTriggerP?.addEventListener('click', () => setMode(true));
-      backToChatBtn.addEventListener('click', () => setMode(false));
-      toggleAboutNavBtn.addEventListener('click', () => setMode(!isSplitMode));
-
-      [edgeTriggerL, edgeTriggerP].forEach((el) => {
-        el?.addEventListener('keydown', (e: Event) => {
-          const ke = e as KeyboardEvent;
-          if (ke.key === 'Enter' || ke.key === ' ') {
-            ke.preventDefault();
-            setMode(true);
-          }
-        });
-      });
 
       function setStatus(pct: number, text: string, isError = false): void {
         statusText.textContent = text;
         statusText.classList.toggle('is-error', isError);
         progressFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-        const showTrack = pct > 0 && pct < 100 && !isError;
-        progressTrack.classList.toggle('hidden', !showTrack);
+        progressTrack.classList.toggle('hidden', !(pct > 0 && pct < 100 && !isError));
       }
 
       function syncModelUI(): void {
-        const maxCtx = engine.ctxLen;
-
         heroTitle.textContent = spec.label;
+        modelCycleBtn.textContent = spec.label;
         bottomCreditText.textContent = spec.label;
         promptInput.placeholder = `Message ${spec.label}…`;
-        ctxBadge.textContent = `${lastCtxCount} / ${maxCtx} tok`;
+        ctxBadge.textContent = `${lastCtxCount} / ${engine.ctxLen} tok`;
 
         if (engine.isReady) {
           setStatus(100, `${spec.label} ready`);
@@ -386,11 +285,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         }
       }
 
-      function setTypingIndicator(el: HTMLElement): void {
-        el.innerHTML = '<span class="typing-dots" aria-label="typing"><span></span><span></span><span></span></span>';
-      }
-
-      function appendMessage(role: 'user' | 'assistant', text: string, typing = false): {
+      function appendMessage(role: 'user' | 'assistant', text: string): {
         bodyEl: HTMLDivElement;
         metaEl: HTMLDivElement;
       } {
@@ -405,11 +300,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
         const bodyEl = document.createElement('div');
         bodyEl.className = 'msg-body';
-        if (typing) {
-          setTypingIndicator(bodyEl);
-        } else {
-          bodyEl.textContent = text;
-        }
+        bodyEl.textContent = text;
 
         const metaEl = document.createElement('div');
         metaEl.className = 'msg-meta';
@@ -417,8 +308,17 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         bubble.appendChild(bodyEl);
         row.append(bubble, metaEl);
         chatThread.appendChild(row);
-        messagesPane.scrollTop = messagesPane.scrollHeight;
+        scrollToBottom();
         return { bodyEl, metaEl };
+      }
+
+      // Assistant bubble showing bouncing dots until the first token arrives
+      function appendTypingMessage(): { bodyEl: HTMLDivElement; metaEl: HTMLDivElement } {
+        const parts = appendMessage('assistant', '');
+        parts.bodyEl.classList.add('is-waiting');
+        parts.bodyEl.innerHTML =
+          '<span class="typing-dots" aria-label="Talk2Me is typing"><span></span><span></span><span></span></span>';
+        return parts;
       }
 
       async function handleSend(): Promise<void> {
@@ -433,11 +333,12 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         turns.push({ role: 'user', text });
         appendMessage('user', text);
 
-        const { bodyEl, metaEl } = appendMessage('assistant', '', true);
+        const { bodyEl, metaEl } = appendTypingMessage();
 
         const ready = await bootEngine();
         if (!ready) {
           turns.pop();
+          bodyEl.classList.remove('is-waiting');
           bodyEl.textContent = 'Model failed to load. Check status below and retry.';
           bodyEl.classList.add('is-error');
           isGenerating = false;
@@ -451,16 +352,18 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
           const result = await engine.generateReply(turns, {
             temperature,
             topP: 0.9,
-            repetitionPenalty: temperature > 0 ? 1.15 : 1.0,
+            repetitionPenalty: 1.25,
             onToken: (partial) => {
-              if (partial) {
-                bodyEl.textContent = partial;
-                messagesPane.scrollTop = messagesPane.scrollHeight;
-              }
+              if (!partial) return;
+              bodyEl.classList.remove('is-waiting');
+              bodyEl.classList.add('is-streaming');
+              bodyEl.textContent = partial;
+              scrollToBottom();
             },
           });
 
           const finalReply = result.replyText || '(empty output)';
+          bodyEl.classList.remove('is-waiting', 'is-streaming');
           bodyEl.textContent = finalReply;
           turns.push({ role: 'assistant', text: finalReply });
 
@@ -472,13 +375,14 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
           metaEl.textContent = `${spec.label} · ${entPart}${result.tokenIds.length} tok · ${result.elapsedMs} ms`;
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
+          bodyEl.classList.remove('is-waiting', 'is-streaming');
           bodyEl.textContent = `Generation error: ${msg}`;
           bodyEl.classList.add('is-error');
         } finally {
           isGenerating = false;
           sendBtn.disabled = false;
-          promptInput.focus();
-          messagesPane.scrollTop = messagesPane.scrollHeight;
+          if (!isCoarsePointer) promptInput.focus();
+          scrollToBottom();
         }
       }
 
@@ -498,6 +402,34 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         }
       }
 
+      function resetConversation(): void {
+        turns.length = 0;
+        lastCtxCount = 0;
+        chatThread.innerHTML = '';
+        chatThread.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        renderSamplePrompts();
+        syncModelUI();
+      }
+
+      function switchModel(): void {
+        if (isGenerating) return;
+        modelSelIdx = (modelSelIdx + 1) % MODEL_ORDER.length;
+        currentModelId = MODEL_ORDER[modelSelIdx];
+        engine = getEngine(currentModelId);
+        spec = MODEL_CONFIGS[currentModelId];
+        resetConversation();
+      }
+
+      aboutBtn.addEventListener('click', () => aboutModal.showModal());
+      closeAboutBtn.addEventListener('click', () => aboutModal.close());
+      // Click on the backdrop (the dialog element itself, not its content) closes the modal
+      aboutModal.addEventListener('click', (e) => {
+        if (e.target === aboutModal) aboutModal.close();
+      });
+
+      modelCycleBtn.addEventListener('click', switchModel);
+
       loadModelBtn.addEventListener('click', () => {
         void bootEngine();
       });
@@ -511,15 +443,8 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
       clearChatBtn.addEventListener('click', () => {
         if (isGenerating) return;
-        turns.length = 0;
-        lastCtxCount = 0;
-        chatThread.innerHTML = '';
-        chatThread.classList.add('hidden');
-        emptyState.classList.remove('hidden');
-        ctxBadge.textContent = `0 / ${engine.ctxLen} tok`;
-        renderSamplePrompts();
-        if (isSplitMode) setMode(false);
-        else promptInput.focus();
+        resetConversation();
+        if (!isCoarsePointer) promptInput.focus();
       });
 
       chatForm.addEventListener('submit', (e) => {
@@ -528,7 +453,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
       });
 
       promptInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointer && !e.isComposing) {
           e.preventDefault();
           void handleSend();
         }
@@ -536,12 +461,12 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
       promptInput.addEventListener('input', () => {
         promptInput.style.height = 'auto';
-        promptInput.style.height = `${Math.min(promptInput.scrollHeight, 120)}px`;
+        promptInput.style.height = `${Math.min(promptInput.scrollHeight, 160)}px`;
       });
 
       syncModelUI();
       renderSamplePrompts();
-      promptInput.focus();
+      if (!isCoarsePointer) promptInput.focus();
     </script>
   </body>
 </html>
@@ -554,7 +479,14 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   }
 
   :root {
-    --site-font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+    --bg: #ffffff;
+    --fg: #000000;
+    --muted: #71717a;
+    --border: #e4e4e7;
+    --bubble-bot: #f4f4f5;
+    --error: #b91c1c;
+    --font-size-brand: clamp(1.85rem, 3.2vw, 2.75rem);
+    --font-size-nav: clamp(1.2rem, 2vw, 1.8rem);
   }
 
   html, body {
@@ -562,8 +494,8 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
-    background-color: #ffffff;
-    color: #000000;
+    background: var(--bg);
+    color: var(--fg);
     font-family: 'Google Sans Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-weight: 400;
     -webkit-font-smoothing: antialiased;
@@ -572,7 +504,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
   .hidden { display: none !important; }
 
-  /* ── CORNER CHROME ── */
+  /* ── CORNER CHROME (original design) ── */
   .corner {
     position: fixed;
     z-index: 50;
@@ -584,20 +516,17 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   .bottom-left { bottom: 22px; left: 24px; }
 
   .brand-link,
-  .nav-list a,
   .nav-btn {
-    font-size: var(--site-font-size);
     font-family: inherit;
-    font-weight: 400;
-    letter-spacing: -0.04em;
-    color: #000000;
+    font-size: var(--font-size-brand);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    color: var(--fg);
     text-decoration: none;
-    line-height: 1.08;
-    display: block;
+    line-height: 1.1;
     background: none;
     border: none;
     padding: 0;
-    margin: 0;
     cursor: pointer;
     transition: opacity 0.15s ease;
   }
@@ -607,13 +536,15 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+    gap: 2px;
   }
 
-  .nav-list a,
-  .nav-btn { text-align: right; }
+  .nav-list .nav-btn {
+    font-size: var(--font-size-nav);
+    font-weight: 400;
+  }
 
   .brand-link:hover,
-  .nav-list a:hover,
   .nav-btn:hover { opacity: 0.4; }
 
   .credit-row {
@@ -622,12 +553,12 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     gap: 10px;
   }
 
-  .mini-diagram { color: #000000; flex-shrink: 0; }
+  .mini-diagram { color: var(--fg); flex-shrink: 0; }
 
   .inspired-text {
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     letter-spacing: -0.01em;
-    color: #71717a;
+    color: var(--muted);
     line-height: 1.2;
   }
 
@@ -644,146 +575,65 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     border-top: 1px solid rgba(0, 0, 0, 0.08);
   }
   .stripe-block { flex: 1; height: 100%; }
-  .stripe-white { background-color: #ffffff; border: 1px solid #e4e4e7; }
+  .stripe-white { background-color: #ffffff; border: 1px solid var(--border); }
   .stripe-black { background-color: #000000; }
   .stripe-sakura { background-color: #ffb7c5; }
   .stripe-blue { background-color: #0038a8; }
   .stripe-mustard { background-color: #e1ad01; }
 
-  /* ── MAIN STAGE ── */
-  .venn-stage {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .venn-frame {
-    position: relative;
-    width: min(98vw, calc(94dvh * 16 / 9));
-    aspect-ratio: 16 / 9;
-  }
-
-  .venn-svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-
-  .venn-svg-landscape { display: block; }
-  .venn-svg-portrait { display: none; }
-
-  .venn-circle {
-    fill: none;
-    stroke: #000000;
-    stroke-width: 3.2px;
-    transition: transform 0.85s cubic-bezier(0.22, 1.18, 0.36, 1);
-    will-change: transform;
-  }
-
-  /* Split transition: 1 circle at cx=800 -> 2 circles at cx=560 & cx=1040 */
-  .venn-stage.venn-split .split-circle-left {
-    transform: translateX(-240px);
-  }
-  .venn-stage.venn-split .split-circle-right {
-    transform: translateX(240px);
-  }
-
-  /* Curved Edge Trigger ("let's talk2me ↗") */
-  .edge-trigger {
-    pointer-events: auto;
-    cursor: pointer;
-    transition: opacity 0.22s ease;
-  }
-
-  .venn-stage.fade-chat-out .edge-trigger,
-  .venn-stage.venn-split .edge-trigger {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .venn-text-curved {
-    font-family: inherit;
-    font-size: 32px;
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    fill: #000000;
-  }
-
-  .venn-text-curved-p {
-    font-family: inherit;
-    font-size: 34px;
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    fill: #000000;
-  }
-
-  .hover-link {
-    transition: fill 0.15s ease, opacity 0.15s ease;
-  }
-
-  .edge-trigger:hover .hover-link {
-    fill: #0038a8;
-    opacity: 0.7;
-  }
-
-  /* ── STATE 1: NORMAL CHAT INSIDE THE SINGLE CIRCLE (x=530..1070, y=145..755) ── */
-  .chat-in-circle {
-    position: absolute;
-    left: 33.1%;
-    width: 33.8%;
-    top: 16.1%;
-    height: 67.8%;
+  /* ── APP LAYOUT ── */
+  .app {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    transition: opacity 0.22s ease, transform 0.28s ease;
+    height: 100%;
   }
 
-  .venn-stage.fade-chat-out .chat-in-circle {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-
-  .messages-pane {
+  .chat {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    padding: 6px 4px;
     scrollbar-width: thin;
   }
 
+  .chat-inner {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 96px 16px 24px; /* top padding keeps messages clear of corner chrome */
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* ── EMPTY STATE ── */
   .empty-state {
     margin: auto 0;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    align-items: center;
+    gap: 10px;
     text-align: center;
   }
 
   .empty-state h1 {
-    font-size: 1.75rem;
+    font-size: 2.2rem;
     font-weight: 500;
     letter-spacing: -0.04em;
   }
 
   .subtitle {
-    font-size: 0.86rem;
-    color: #71717a;
+    font-size: 1rem;
+    color: var(--muted);
     letter-spacing: -0.015em;
-    margin-top: -8px;
   }
 
   .starter-box {
+    width: 100%;
+    max-width: 560px;
+    margin-top: 14px;
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 8px;
     text-align: left;
   }
 
@@ -791,77 +641,94 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 0.75rem;
-    color: #71717a;
+    font-size: 0.88rem;
+    color: var(--muted);
     padding: 0 2px;
   }
 
   .prompts-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
+    gap: 8px;
   }
 
   :global(.prompt-chip) {
     font-family: inherit;
-    font-size: 0.77rem;
+    font-size: 0.92rem;
     line-height: 1.35;
     letter-spacing: -0.015em;
     text-align: left;
-    padding: 9px 11px;
-    border: 1px solid #e4e4e7;
-    border-radius: 13px;
-    background: #ffffff;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--bg);
     color: #18181b;
     cursor: pointer;
     transition: border-color 0.15s ease, background-color 0.15s ease;
   }
 
   :global(.prompt-chip:hover) {
-    border-color: #000000;
+    border-color: var(--fg);
     background: #fafafa;
   }
 
+  /* ── MESSAGES ── */
   .chat-thread {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
   }
 
   :global(.msg-row) {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    max-width: 85%;
+    gap: 4px;
+    max-width: 82%;
   }
 
   :global(.msg-user) { align-self: flex-end; align-items: flex-end; }
   :global(.msg-assistant) { align-self: flex-start; align-items: flex-start; }
 
-  :global(.msg-bubble) { padding: 9px 13px; }
+  :global(.msg-bubble) {
+    padding: 10px 14px;
+  }
 
   :global(.msg-user .msg-bubble) {
-    background: #000000;
+    background: var(--fg);
     color: #ffffff;
-    border-radius: 16px 16px 4px 16px;
+    border-radius: 18px 18px 4px 18px;
   }
 
   :global(.msg-assistant .msg-bubble) {
-    background: #f4f4f5;
-    color: #000000;
-    border-radius: 16px 16px 16px 4px;
+    background: var(--bubble-bot);
+    color: var(--fg);
+    border-radius: 18px 18px 18px 4px;
   }
 
   :global(.msg-body) {
-    font-size: 0.88rem;
-    line-height: 1.44;
+    font-size: 1.05rem;
+    line-height: 1.5;
     letter-spacing: -0.012em;
     white-space: pre-wrap;
     word-break: break-word;
   }
 
-  :global(.msg-body.is-error) { color: #b91c1c; }
+  :global(.msg-body.is-error) { color: var(--error); }
 
+  /* Blinking caret while the model streams tokens */
+  :global(.msg-body.is-streaming::after) {
+    content: '▍';
+    display: inline-block;
+    margin-left: 2px;
+    color: var(--muted);
+    animation: t2mCaret 0.9s steps(2, start) infinite;
+  }
+
+  @keyframes t2mCaret {
+    to { visibility: hidden; }
+  }
+
+  /* Typing dots shown while waiting for the first token */
   :global(.typing-dots) {
     display: inline-flex;
     align-items: center;
@@ -871,88 +738,71 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   }
 
   :global(.typing-dots span) {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background-color: #71717a;
+    background-color: var(--muted);
     animation: t2mDotBounce 1.1s infinite ease-in-out both;
   }
 
-  :global(.typing-dots span:nth-child(2)) {
-    animation-delay: 0.16s;
-  }
-
-  :global(.typing-dots span:nth-child(3)) {
-    animation-delay: 0.32s;
-  }
+  :global(.typing-dots span:nth-child(2)) { animation-delay: 0.16s; }
+  :global(.typing-dots span:nth-child(3)) { animation-delay: 0.32s; }
 
   @keyframes t2mDotBounce {
-    0%, 80%, 100% {
-      transform: translateY(0);
-      opacity: 0.4;
-    }
-    40% {
-      transform: translateY(-5px);
-      opacity: 1;
-    }
-  }
-
-  .model-tag {
-    font-size: 0.72rem;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    color: #52525b;
-    padding: 0 4px;
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+    40% { transform: translateY(-5px); opacity: 1; }
   }
 
   :global(.msg-meta) {
-    font-size: 0.66rem;
+    font-size: 0.78rem;
     color: #a1a1aa;
     padding: 0 4px;
   }
 
-  .composer-dock {
+  /* ── COMPOSER ── */
+  .composer-wrap {
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    flex-shrink: 0;
+    gap: 6px;
+    padding: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+    background: var(--bg);
   }
 
   .status-bar {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 0.72rem;
-    color: #71717a;
-    padding: 0 4px;
-  }
-
-  .status-line {
+    max-width: 760px;
+    width: 100%;
+    margin: 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 8px;
+    font-size: 0.85rem;
+    color: var(--muted);
   }
 
   .status-right {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex-shrink: 0;
   }
 
   .ctx-counter {
-    font-size: 0.69rem;
+    font-size: 0.8rem;
     color: #a1a1aa;
     white-space: nowrap;
   }
 
-  #statusText.is-error { color: #b91c1c; }
+  #statusText.is-error { color: var(--error); }
 
   .progress-track {
+    max-width: 760px;
     width: 100%;
     height: 2px;
-    background: #e4e4e7;
+    margin: 0 auto;
+    background: var(--border);
     border-radius: 999px;
     overflow: hidden;
   }
@@ -960,32 +810,36 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   .progress-fill {
     width: 0%;
     height: 100%;
-    background: #000000;
+    background: var(--fg);
     transition: width 0.15s ease;
   }
 
-  .composer-box {
+  .composer {
+    max-width: 760px;
+    width: 100%;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 8px 10px;
-    border: 1.5px solid #000000;
-    border-radius: 18px;
-    background: #ffffff;
+    padding: 10px 12px;
+    border: 1.5px solid var(--fg);
+    border-radius: 20px;
+    background: var(--bg);
   }
 
   textarea {
     width: 100%;
     font-family: inherit;
-    font-size: 0.88rem;
+    font-size: 1.05rem;
     letter-spacing: -0.012em;
-    padding: 2px 4px;
+    padding: 4px 6px;
     border: none;
     background: transparent;
-    color: #000000;
+    color: var(--fg);
     resize: none;
     line-height: 1.42;
     outline: none;
+    max-height: 160px;
   }
 
   textarea::placeholder { color: #a1a1aa; }
@@ -1001,46 +855,43 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     display: flex;
     align-items: center;
     gap: 6px;
+    flex-wrap: wrap;
   }
 
-  .pill-mini-btn,
-  .pill-mini-select {
+  .pill-mini-btn {
     font-family: inherit;
-    font-size: 0.72rem;
+    font-size: 0.85rem;
     font-weight: 500;
     letter-spacing: -0.01em;
-    padding: 4px 10px;
+    padding: 6px 13px;
     border: 1px solid #d4d4d8;
     border-radius: 999px;
-    background: #ffffff;
+    background: var(--bg);
     color: #18181b;
     cursor: pointer;
     white-space: nowrap;
-    outline: none;
     transition: border-color 0.15s ease, background-color 0.15s ease;
   }
 
-  .pill-mini-btn:hover,
-  .pill-mini-select:hover {
-    border-color: #000000;
+  .pill-mini-btn:hover {
+    border-color: var(--fg);
     background: #fafafa;
   }
 
-  .pill-mini-btn:disabled,
-  .pill-mini-select:disabled {
+  .pill-mini-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
   }
 
   .send-pill {
     font-family: inherit;
-    font-size: 0.78rem;
+    font-size: 0.92rem;
     font-weight: 500;
     letter-spacing: -0.02em;
-    padding: 6px 15px;
+    padding: 8px 18px;
     border: none;
     border-radius: 999px;
-    background: #000000;
+    background: var(--fg);
     color: #ffffff;
     cursor: pointer;
     transition: opacity 0.15s ease;
@@ -1049,247 +900,139 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   .send-pill:hover { opacity: 0.82; }
   .send-pill:disabled { opacity: 0.35; cursor: not-allowed; }
 
-  /* ── STATE 2: SPLIT 2-CIRCLE VENN DETAILS (Left: Main Topic, Right: Details) ── */
-  .venn-about-layer {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    transform: scale(0.96);
-    transition: opacity 0.38s ease, transform 0.55s cubic-bezier(0.22, 1.18, 0.36, 1);
-  }
-
-  .venn-stage.about-visible .venn-about-layer {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  .about-lens-center {
-    position: absolute;
-    left: 41%;
-    width: 18%;
-    top: 38%;
-    height: 24%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: 6px;
-  }
-
-  .about-lens-title {
-    font-size: clamp(1.6rem, 2.6vw, 2.3rem);
-    font-weight: 500;
-    letter-spacing: -0.05em;
-    line-height: 1;
-    color: #000000;
-  }
-
-  .about-lens-sub {
-    font-size: 0.78rem;
-    color: #71717a;
-    letter-spacing: -0.01em;
-  }
-
-  .about-circle {
-    position: absolute;
-    top: 23%;
-    height: 54%;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* Strictly inscribed inside Left Circle (cx=560, r=420 -> x>=217 at top/bottom) & left of x=620 */
-  .about-left {
-    left: 15.2%;
-    width: 21.5%;
-  }
-
-  /* Strictly inscribed inside Right Circle (cx=1040, r=420 -> x<=1382 at top/bottom) & right of x=980 */
-  .about-right {
-    left: 63.3%;
-    width: 21.5%;
-  }
-
-  .about-scroll {
-    flex: 1;
-    min-height: 0;
+  /* ── ABOUT MODAL ── */
+  .about-modal {
+    width: min(580px, 92vw);
+    max-height: 82dvh;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--bg);
+    color: var(--fg);
     overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+    scrollbar-width: thin;
+  }
+
+  .about-modal::backdrop {
+    background: rgba(0, 0, 0, 0.35);
+  }
+
+  .about-modal[open] {
+    animation: t2mModalIn 0.22s ease-out;
+  }
+
+  @keyframes t2mModalIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .about-head {
     display: flex;
-    flex-direction: column;
-    gap: 7px;
-    scrollbar-width: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
   }
 
-  .about-scroll::-webkit-scrollbar {
-    display: none;
-  }
-
-  .about-h1 {
-    font-size: 1.35rem;
+  .about-title {
+    font-size: 1.5rem;
     font-weight: 500;
     letter-spacing: -0.04em;
-    line-height: 1.05;
   }
 
   .about-tagline {
-    font-size: 0.8rem;
+    font-size: 0.92rem;
     font-weight: 500;
     letter-spacing: -0.02em;
     color: #52525b;
+    margin-bottom: 12px;
   }
 
-  .about-p,
-  .about-sub {
-    font-size: 0.75rem;
-    line-height: 1.44;
+  .about-p {
+    font-size: 0.92rem;
+    line-height: 1.5;
     color: #3f3f46;
+    margin-bottom: 10px;
   }
 
   .about-h2 {
-    font-size: 0.96rem;
+    font-size: 1.05rem;
     font-weight: 500;
-    letter-spacing: -0.03em;
-    color: #000000;
-  }
-
-  .back-chat-btn {
-    margin-top: 8px;
-    border-color: #000000;
-    color: #000000;
+    letter-spacing: -0.02em;
+    margin: 18px 0 8px;
   }
 
   .rseries-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
 
   .rseries-item {
-    border-top: 1px solid #e4e4e7;
-    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
 
-  .rseries-item h3 {
-    font-size: 0.84rem;
+  .rseries-item h4 {
+    font-size: 0.95rem;
     font-weight: 500;
     letter-spacing: -0.02em;
-    color: #000000;
   }
 
   .rseries-meta {
-    font-size: 0.72rem;
+    font-size: 0.82rem;
     font-weight: 500;
-    color: #71717a;
+    color: var(--muted);
   }
 
   .rseries-item ul,
   .shared-list {
-    padding-left: 16px;
+    padding-left: 18px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 0.73rem;
-    line-height: 1.38;
+    gap: 3px;
+    font-size: 0.86rem;
+    line-height: 1.4;
     color: #3f3f46;
   }
 
   .about-closing {
-    font-size: 0.76rem;
+    font-size: 0.9rem;
     font-weight: 500;
-    color: #000000;
-    margin-top: 4px;
+    color: var(--fg);
+    margin-top: 16px;
   }
 
-  /* ── PORTRAIT / MOBILE RESPONSIVE ── */
-  @media (max-aspect-ratio: 1/1), (max-width: 900px) {
-    .venn-svg-landscape { display: none; }
-    .venn-svg-portrait { display: block; }
-
-    .venn-frame {
-      width: min(96vw, calc((100dvh - 110px) * 900 / 1600));
-      aspect-ratio: 900 / 1600;
-      height: auto;
-    }
-
-    .venn-stage.venn-split .split-circle-top {
-      transform: translateY(-240px);
-    }
-    .venn-stage.venn-split .split-circle-bottom {
-      transform: translateY(240px);
-    }
-
-    /* Single circle (cx=450, cy=800, r=420) chat interior */
-    .chat-in-circle {
-      left: 17%;
-      width: 66%;
-      top: 32%;
-      height: 36%;
-      gap: 6px;
-    }
-
-    .empty-state h1 { font-size: 1.35rem; }
-    .prompts-grid { grid-template-columns: 1fr; gap: 5px; }
-    :global(.prompt-chip) { font-size: 0.72rem; padding: 6px 9px; }
-
-    /* Split portrait circles: Top (cy=560) & Bottom (cy=1040) */
-    .about-lens-center {
-      left: 20%;
-      width: 60%;
-      top: 43%;
-      height: 14%;
-    }
-
-    .about-left {
-      left: 20%;
-      width: 60%;
-      top: 13%;
-      height: 23%;
-    }
-
-    .about-right {
-      left: 20%;
-      width: 60%;
-      top: 64%;
-      height: 23%;
-    }
-  }
-
+  /* ── MOBILE ── */
   @media (max-width: 640px) {
-    :root {
-      --site-font-size: clamp(1.2rem, 5.5vw, 2.2rem);
-    }
+    .top-left { top: 14px; left: 14px; }
+    .top-right { top: 14px; right: 14px; }
 
-    .top-left { top: 12px; left: 14px; }
-    .top-right {
-      top: calc(12px + clamp(1.2rem, 5.5vw, 2.2rem) * 1.1 + 4px);
-      right: auto;
-      left: 14px;
-    }
-
-    .nav-list { flex-direction: row; align-items: center; gap: 14px; }
-    .nav-list a, .nav-btn {
-      text-align: left;
-      min-height: 44px;
-      display: flex;
+    .nav-list {
+      flex-direction: row;
       align-items: center;
+      gap: 14px;
     }
 
     .bottom-left { display: none; }
     .bottom-stripe { left: 20%; right: 6%; height: 10px; }
 
-    .venn-frame {
-      width: min(96vw, calc((100dvh - 120px) * 900 / 1600));
+    .chat-inner {
+      padding: 84px 12px 18px;
     }
 
-    .chat-in-circle {
-      left: 14%;
-      width: 72%;
-      top: 30%;
-      height: 40%;
-    }
+    .prompts-grid { grid-template-columns: 1fr; }
+    :global(.msg-row) { max-width: 88%; }
+    :global(.msg-body) { font-size: 1rem; }
+
+    .composer-wrap { padding-left: 10px; padding-right: 10px; }
+    .composer { padding: 8px 10px; }
+    textarea { font-size: 16px; } /* prevents iOS zoom on focus */
+
+    .about-modal { padding: 20px; }
   }
 </style>

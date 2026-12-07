@@ -2,7 +2,8 @@
  * Talk2Me — Client-Side Latent Encoder-Decoder ONNX Runtime Engine
  * ───────────────────────────────────────────────────────────────────────────
  * Runs `Talk2Me, Rosalia` (`/Talk2Me/talktome-rosalia/...`, ctx_len=1024,
- * 64 latent slots, ~18M params) locally in the browser via ONNX Runtime Web.
+ * 64 latent slots, ~18M params) and `Talk2Me, Robyn` (`/Talk2Me/talktome-robyn/...`,
+ * ctx_len=1024, 64 latent slots, ~40.2M params) locally in the browser via ONNX Runtime Web.
  */
 
 import { ORT_SCRIPT_URL } from '../nextwbc/onnx-backend';
@@ -15,7 +16,7 @@ import {
 
 export { ORT_SCRIPT_URL };
 
-export type Talk2MeModelId = 'rosalia';
+export type Talk2MeModelId = 'rosalia' | 'robyn';
 
 export interface Talk2MeModelSpec {
   readonly id: Talk2MeModelId;
@@ -52,6 +53,22 @@ export const MODEL_CONFIGS: Record<Talk2MeModelId, Talk2MeModelSpec> = {
     approxSizeMb: 38,
     fixedPrefix: true,
   },
+  robyn: {
+    id: 'robyn',
+    label: 'Talk2Me, Robyn',
+    basePath: '/Talk2Me/talktome-robyn',
+    bpeModelUrl: '/Talk2Me/talktome-robyn/talk2me_rose_v2_bpe.model',
+    encoderUrl: '/Talk2Me/talktome-robyn/rose_v3_encoder_int8.onnx',
+    decoderUrl: '/Talk2Me/talktome-robyn/rose_v3_decoder_int8.onnx',
+    defaultCtxLen: 1024,
+    defaultTgtLen: 48,
+    defaultDModel: 384,
+    defaultKSem: 64,
+    defaultMEnt: 64,
+    defaultVocabSize: 16000,
+    approxSizeMb: 41,
+    fixedPrefix: true,
+  },
 };
 
 interface OrtTensor {
@@ -65,9 +82,14 @@ interface OrtSession {
   run(feeds: Record<string, OrtTensor>): Promise<Record<string, OrtTensor>>;
 }
 
+interface OrtSessionOptions {
+  executionProviders: string[];
+  graphOptimizationLevel?: 'disabled' | 'basic' | 'extended' | 'all';
+}
+
 interface OrtGlobal {
   InferenceSession: {
-    create(model: ArrayBuffer, options?: { executionProviders: string[] }): Promise<OrtSession>;
+    create(model: ArrayBuffer, options?: OrtSessionOptions): Promise<OrtSession>;
   };
   Tensor: new (
     type: 'float32' | 'int64' | 'bool',
@@ -149,7 +171,9 @@ export function selectNextToken(
   rawLogits: Float32Array,
   blockedIds: readonly number[],
   generatedSoFar: readonly number[],
-  options: Pick<GenerateOptions, 'temperature' | 'topP' | 'repetitionPenalty'>
+  options: Pick<GenerateOptions, 'temperature' | 'topP' | 'repetitionPenalty'>,
+  pieces?: readonly string[],
+  bannedTrigrams?: ReadonlySet<string>
 ): number {
   const logits = Float32Array.from(rawLogits);
 
@@ -157,11 +181,32 @@ export function selectNextToken(
     if (sid >= 0 && sid < logits.length) logits[sid] = -Infinity;
   }
 
-  const repPenalty = options.repetitionPenalty ?? 1.0;
+  // Block repeated 3-grams within a reply
+  if (bannedTrigrams && generatedSoFar.length >= 2) {
+    const a = generatedSoFar[generatedSoFar.length - 2];
+    const b = generatedSoFar[generatedSoFar.length - 1];
+    const prefix = `${a},${b},`;
+    for (const trigram of bannedTrigrams) {
+      if (trigram.startsWith(prefix)) {
+        const c = Number(trigram.slice(prefix.length));
+        if (c >= 0 && c < logits.length) {
+          logits[c] = -Infinity;
+        }
+      }
+    }
+  }
+
+  // Repetition penalty (if pieces provided, apply to word pieces >= 3 chars with letters)
+  const repPenalty = options.repetitionPenalty ?? 1.25;
   if (repPenalty > 1.0 && generatedSoFar.length > 0) {
-    for (const prevId of generatedSoFar) {
+    const uniquePrev = new Set(generatedSoFar);
+    for (const prevId of uniquePrev) {
       const val = logits[prevId];
       if (!Number.isFinite(val)) continue;
+      if (pieces && pieces[prevId]) {
+        const piece = pieces[prevId].replace(/^▁+/, '');
+        if (piece.length < 3 || !/[a-zA-Z]/.test(piece)) continue;
+      }
       logits[prevId] = val > 0 ? val / repPenalty : val * repPenalty;
     }
   }
@@ -325,14 +370,17 @@ export class Talk2MeEngine {
           onProgress?.(pct, `downloading decoder (${(loaded / 1048576).toFixed(1)} MB)…`);
         });
 
+        // ปิด graphOptimizationLevel เพื่อป้องกันปัญหา FusedMatMul(double) บน WASM
         onProgress?.(85, 'initializing wasm encoder session…');
         this.encSession = await ort.InferenceSession.create(encBuf, {
           executionProviders: ['wasm'],
+          graphOptimizationLevel: 'disabled',
         });
 
         onProgress?.(94, 'initializing wasm decoder session…');
         this.decSession = await ort.InferenceSession.create(decBuf, {
           executionProviders: ['wasm'],
+          graphOptimizationLevel: 'disabled',
         });
 
         onProgress?.(100, `${this.spec.label} ready`);
@@ -373,11 +421,13 @@ export class Talk2MeEngine {
     });
 
     const decInputNames = decSession.inputNames ?? [];
-    const prefixKey = decInputNames.includes('prefix')
-      ? 'prefix'
-      : decInputNames.includes('prefix_ids')
-        ? 'prefix_ids'
-        : decInputNames[0] ?? 'prefix';
+    const prefixKey = decInputNames.includes('dec_in')
+      ? 'dec_in'
+      : decInputNames.includes('prefix')
+        ? 'prefix'
+        : decInputNames.includes('prefix_ids')
+          ? 'prefix_ids'
+          : decInputNames[0] ?? 'prefix';
 
     const isFixedPrefix = this.spec.fixedPrefix;
     const prefixBuf = new BigInt64Array(cfg.tgt_len);
@@ -386,8 +436,9 @@ export class Talk2MeEngine {
 
     const prefixDynamic: bigint[] = [BigInt(cfg.bos_id)];
     const generated: number[] = [];
+    const bannedTrigrams = new Set<string>();
 
-    for (let step = 0; step < cfg.tgt_len; step++) {
+    for (let step = 0; step < cfg.tgt_len - 1; step++) {
       const prefixTensor = isFixedPrefix
         ? new ort.Tensor('int64', prefixBuf, [1, cfg.tgt_len])
         : new ort.Tensor('int64', BigInt64Array.from(prefixDynamic), [1, prefixDynamic.length]);
@@ -397,6 +448,7 @@ export class Talk2MeEngine {
       };
 
       if (decInputNames.length === 0) {
+        decFeeds.dec_in = prefixTensor;
         decFeeds.prefix = prefixTensor;
         decFeeds.prefix_ids = prefixTensor;
       }
@@ -430,12 +482,19 @@ export class Talk2MeEngine {
         stepLogits,
         cfg.special_block_ids,
         generated,
-        options
+        options,
+        cfg.pieces,
+        bannedTrigrams
       );
 
-      if (nextId === cfg.eou_id || nextId === 5) break;
+      if (nextId === cfg.pad_id || nextId === cfg.eou_id || nextId === 3 || nextId === 5) break;
 
       generated.push(nextId);
+      if (generated.length >= 3) {
+        const len = generated.length;
+        bannedTrigrams.add(`${generated[len - 3]},${generated[len - 2]},${generated[len - 1]}`);
+      }
+
       if (isFixedPrefix) {
         if (step + 1 < cfg.tgt_len) prefixBuf[step + 1] = BigInt(nextId);
       } else {
