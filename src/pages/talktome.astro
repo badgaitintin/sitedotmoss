@@ -17,8 +17,8 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   <body>
     <!-- BACKGROUND CONTAINER WITH ULTRA SUBTLE WATERMARK -->
     <div class="bg-container">
-      <div id="bgRosalia" class="bg-layer active" style="background-image: url('/rosalia.webp');"></div>
-      <div id="bgRobyn" class="bg-layer" style="background-image: url('/robyn.webp');"></div>
+      <div id="bgRosalia" class="bg-layer active" style="background-image: url('/robyn.webp');"></div>
+      <div id="bgRobyn" class="bg-layer" style="background-image: url('/rosalia.webp');"></div>
       <div class="bg-overlay"></div>
     </div>
 
@@ -172,7 +172,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         { label: 'creative 0.95', temperature: 0.95 },
       ] as const;
 
-      const MODEL_ORDER = ['rosalia', 'robyn'] as const;
+      const MODEL_ORDER = ['rosalia', 'robyn', 'robyn-immediately'] as const;
       type ModelId = (typeof MODEL_ORDER)[number];
 
       const engines = new Map<ModelId, Talk2MeEngine>();
@@ -249,7 +249,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
           loadModelBtn.disabled = false;
         }
 
-        // FADE IN BACKGROUND
         if (currentModelId === 'rosalia') {
           bgRosalia.classList.add('active');
           bgRobyn.classList.remove('active');
@@ -508,7 +507,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
   .hidden { display: none !important; }
 
-  /* ── BACKGROUND LAYER (ใสขึ้น เนียนตา ไม่กวนสายตา) ── */
   .bg-container {
     position: fixed;
     top: 0;
@@ -534,7 +532,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     transition: opacity 1.5s cubic-bezier(0.25, 1, 0.5, 1), transform 1.5s cubic-bezier(0.25, 1, 0.5, 1);
   }
 
-  /* ปรับให้จางลงมาก (0.045) เพื่อเป็น Watermark ที่สบายตาและแชทอ่านง่าย */
   .bg-layer.active {
     opacity: 0.045;
     transform: scale(1);
@@ -550,7 +547,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     pointer-events: none;
   }
 
-  /* ── SITE HEADER (แก้ปัญหาตัวหนังสือทับกันบนมือถือแบบเด็ดขาด) ── */
   .site-header {
     position: fixed;
     top: 0;
@@ -561,7 +557,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     justify-content: space-between;
     align-items: flex-start;
     padding: clamp(14px, 2.5vw, 24px) clamp(16px, 3vw, 32px);
-    pointer-events: none; /* เพื่อให้คลิกผ่านพื้นที่ว่างไปยังแชทได้ */
+    pointer-events: none;
   }
 
   .brand-wrap,
@@ -602,16 +598,15 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   .brand-link:hover,
   .nav-btn:hover { opacity: 0.4; }
 
-  /* ── CORNER CHROME ── */
   .corner {
     position: fixed;
     z-index: 50;
     user-select: none;
   }
 
-  .bottom-left { 
-    bottom: clamp(14px, 2vw, 22px); 
-    left: clamp(16px, 3vw, 32px); 
+  .bottom-left {
+    bottom: clamp(14px, 2vw, 22px);
+    left: clamp(16px, 3vw, 32px);
   }
 
   .credit-row {
@@ -629,7 +624,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     line-height: 1.2;
   }
 
-  /* ── 5-COLOR ACCENT STRIPE ── */
   .bottom-stripe {
     position: fixed;
     bottom: 0;
@@ -648,7 +642,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   .stripe-blue { background-color: #0038a8; }
   .stripe-mustard { background-color: #e1ad01; }
 
-  /* ── APP LAYOUT & RESPONSIVE CHAT ── */
   .app {
     display: flex;
     flex-direction: column;
@@ -676,7 +669,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     gap: 16px;
   }
 
-  /* ── EMPTY STATE ── */
   .empty-state {
     margin: auto 0;
     display: flex;
@@ -744,7 +736,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     background: #fafafa;
   }
 
-  /* ── MESSAGES ── */
   .chat-thread {
     display: flex;
     flex-direction: column;
@@ -831,7 +822,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     padding: 0 4px;
   }
 
-  /* ── COMPOSER ── */
   .composer-wrap {
     flex-shrink: 0;
     display: flex;
@@ -973,7 +963,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   .send-pill:hover { opacity: 0.82; }
   .send-pill:disabled { opacity: 0.35; cursor: not-allowed; }
 
-  /* ── ABOUT MODAL (CLEAN & CENTERED) ── */
   .about-modal {
     width: min(580px, 90vw);
     max-height: 80vh;
@@ -1000,13 +989,13 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   }
 
   @keyframes t2mModalIn {
-    from { 
-      opacity: 0; 
-      transform: scale(0.96) translateY(10px); 
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(10px);
     }
-    to { 
-      opacity: 1; 
-      transform: scale(1) translateY(0); 
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
     }
   }
 
@@ -1096,9 +1085,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     color: #3f3f46;
   }
 
-  /* ── MOBILE RESPONSIVE OPTIMIZATION (≤ 680px) ── */
   @media (max-width: 680px) {
-    /* ให้ header จัดเรียงลงมา 2 แถวชิดซ้าย เหมือนหน้าแรกของเว็บเป๊ะ */
     .site-header {
       flex-direction: column;
       align-items: flex-start;
@@ -1131,7 +1118,6 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     .bottom-left { display: none; }
     .bottom-stripe { left: 16%; right: 4%; height: 10px; }
 
-    /* เว้นระยะให้พ้น Header สองแถว เพื่อไม่ให้แชทวิ่งขึ้นไปทับ */
     .chat-inner {
       padding: 115px 12px 18px;
     }
@@ -1142,16 +1128,15 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
     .composer-wrap { padding-left: 12px; padding-right: 12px; }
     .composer { padding: 10px 12px; }
-    textarea { font-size: 16px; } /* ป้องกัน iOS ซูมอัตโนมัติ */
+    textarea { font-size: 16px; }
 
-    .about-modal { 
-      padding: 22px 18px; 
+    .about-modal {
+      padding: 22px 18px;
       width: 92vw;
       max-height: 75dvh;
     }
   }
 
-  /* ── ULTRA-WIDE & LARGE DISPLAY OPTIMIZATION (≥ 1440px) ── */
   @media (min-width: 1440px) {
     .chat-inner {
       max-width: 960px;
