@@ -1,5 +1,5 @@
 ---
-// src/pages/talktome.astro — Chat-style Talk2Me UI (desktop + mobile) with Seamless Header & Subtle BG
+// src/pages/talktome.astro — Minimalist Chat UI for Talk2Me, Robyn (Immediately)
 import '@fontsource/google-sans-flex';
 import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 ---
@@ -10,145 +10,101 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     <meta charset="utf-8" />
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Talk2Me</title>
-    <meta name="description" content="Talk2Me — Less explaining. More talking. More human." />
+    <title>Talk2Me, Robyn (Immediately) — sitedotmoss.vercel.app</title>
+    <meta name="description" content="Talk2Me, Robyn (Immediately) — Less explaining. More talking. More human." />
     <script is:inline src={ORT_SCRIPT_URL} defer></script>
   </head>
   <body>
-    <!-- BACKGROUND CONTAINER WITH ULTRA SUBTLE WATERMARK -->
-    <div class="bg-container">
-      <div id="bgRosalia" class="bg-layer active" style="background-image: url('/robyn.webp');"></div>
-      <div id="bgRobyn" class="bg-layer" style="background-image: url('/rosalia.webp');"></div>
-      <div class="bg-overlay"></div>
+    <!-- TOP-LEFT: BRAND (matches index.astro) -->
+    <header class="corner top-left">
+      <a href="/" class="brand-link">sitedotmoss.vercel.app</a>
+    </header>
+
+    <!-- TOP-RIGHT: NAVIGATION (matches index.astro) -->
+    <nav class="corner top-right">
+      <ul class="nav-list">
+        <li><a href="/">back</a></li>
+        <li><a href="https://huggingface.co/badgaitintin/talk2me" target="_blank" rel="noopener noreferrer">about</a></li>
+        <li><button type="button" id="clearChatBtn" class="nav-btn">new chat</button></li>
+      </ul>
+    </nav>
+
+    <!-- SUBTLE VENN CIRCLE BACKDROP -->
+    <div class="circle-bg" aria-hidden="true">
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet">
+        <circle cx="500" cy="500" r="460" />
+      </svg>
     </div>
 
-    <!-- RESPONSIVE HEADER: บนจอใหญ่แยกซ้าย-ขวา / บนมือถือเรียงแถว 1-2 สไตล์เดียวกับหน้าแรก -->
-    <div class="site-header">
-      <div class="brand-wrap">
-        <a href="/" class="brand-link">sitedotmoss.vercel.app</a>
+    <!-- SPACIOUS CHAT WORKSPACE -->
+    <main class="chat-shell">
+      <div class="messages-pane" id="messagesPane" aria-live="polite">
+        <!-- Empty / Welcome State -->
+        <div class="empty-state" id="emptyState">
+          <h1 id="heroTitle">Talk2Me, Robyn (Immediately)</h1>
+          <a
+            href="https://huggingface.co/badgaitintin/talk2me"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hf-pill-link"
+          >
+            huggingface.co/badgaitintin/talk2me ↗
+          </a>
+
+          <div class="starter-box">
+            <div class="starter-head">
+              <span>try a small-talk prompt</span>
+              <button type="button" id="shufflePromptsBtn" class="pill-mini-btn">shuffle</button>
+            </div>
+            <div class="prompts-grid" id="promptsGrid"></div>
+          </div>
+        </div>
+
+        <!-- Active Conversation Thread -->
+        <div class="chat-thread hidden" id="chatThread"></div>
       </div>
-      <nav class="nav-wrap">
-        <ul class="nav-list">
-          <li><a href="/" class="nav-btn">back</a></li>
-          <li><button type="button" id="aboutBtn" class="nav-btn">about</button></li>
-          <li><button type="button" id="clearChatBtn" class="nav-btn">new chat</button></li>
-        </ul>
-      </nav>
-    </div>
 
-    <div class="app">
-      <!-- CHAT SCROLL AREA -->
-      <main class="chat" id="chatScroll">
-        <div class="chat-inner">
-          <div class="empty-state" id="emptyState">
-            <h1 id="heroTitle">Talk2Me, Rosalia</h1>
-            <p class="subtitle">Small Talk</p>
-
-            <div class="starter-box">
-              <div class="starter-head">
-                <span>try a small-talk prompt</span>
-                <button type="button" id="shufflePromptsBtn" class="pill-mini-btn">shuffle</button>
-              </div>
-              <div class="prompts-grid" id="promptsGrid"></div>
+      <!-- Bottom Composer -->
+      <div class="composer-dock">
+        <div class="status-bar" id="statusBar">
+          <div class="status-line">
+            <span id="statusText">Talk2Me, Robyn (Immediately) (~23.5 MB) — loads on click or send</span>
+            <div class="status-right">
+              <span class="ctx-counter" id="ctxBadge">0 / 1072 tok</span>
+              <button type="button" id="loadModelBtn" class="pill-mini-btn">load</button>
             </div>
           </div>
-
-          <div class="chat-thread hidden" id="chatThread" aria-live="polite"></div>
-        </div>
-      </main>
-
-      <!-- COMPOSER -->
-      <footer class="composer-wrap">
-        <div class="status-bar">
-          <span id="statusText">Talk2Me, Rosalia not loaded — loads on click or send</span>
-          <div class="status-right">
-            <span class="ctx-counter" id="ctxBadge">0 / 1024 tok</span>
-            <button type="button" id="loadModelBtn" class="pill-mini-btn">load</button>
+          <div class="progress-track hidden" id="progressTrack">
+            <div class="progress-fill" id="progressFill"></div>
           </div>
         </div>
-        <div class="progress-track hidden" id="progressTrack">
-          <div class="progress-fill" id="progressFill"></div>
-        </div>
 
-        <form class="composer" id="chatForm">
+        <form class="composer-box" id="chatForm">
           <textarea
             id="promptInput"
             rows="1"
-            placeholder="Message Talk2Me, Rosalia…"
+            placeholder="Message Talk2Me, Robyn (Immediately)…"
             autocomplete="off"
           ></textarea>
           <div class="composer-actions">
             <div class="composer-left-controls">
-              <button type="button" id="modelCycleBtn" class="pill-mini-btn" title="Switch model">Talk2Me, Rosalia</button>
+              <span class="model-tag">Talk2Me, Robyn (Immediately)</span>
               <button type="button" id="tempCycleBtn" class="pill-mini-btn" title="Cycle sampling mode">greedy</button>
             </div>
             <button type="submit" id="sendBtn" class="send-pill">send</button>
           </div>
         </form>
-      </footer>
-    </div>
-
-    <!-- ABOUT MODAL -->
-    <dialog id="aboutModal" class="about-modal" aria-labelledby="aboutTitle">
-      <div class="about-head">
-        <h2 id="aboutTitle" class="about-title">Talk2Me</h2>
-        <button type="button" id="closeAboutBtn" class="pill-mini-btn" aria-label="Close">close</button>
       </div>
+    </main>
 
-      <p class="about-tagline">Less explaining. More talking. More human.</p>
-
-      <div class="about-scroll-content">
-        <p class="about-p">
-          Talk2Me is a lightweight conversational AI model built specifically for natural, everyday conversations.
-        </p>
-        <p class="about-p">
-          It focuses on understanding context, remembering relevant details, and responding in a friendly, natural way. No unnecessary explanations or long-winded answers.
-        </p>
-
-        <h3 class="about-h2">Gen 1 — R-Series</h3>
-        <div class="rseries-list">
-          <article class="rseries-item">
-            <h4>Talk2Me, Rosalia</h4>
-            <p class="rseries-meta">Extra Small · ~18M Parameters</p>
-            <ul>
-              <li>Model dimension: 256 · Attention heads: 4</li>
-              <li>Encoder layers: 6 · Decoder layers: 4</li>
-              <li>Semantic slots: 32 · Entity slots: 32 · Latent dim: 8</li>
-              <li>Vocabulary: 12,000 tokens · 400,000 dialogue pairs</li>
-            </ul>
-          </article>
-
-          <article class="rseries-item">
-            <h4>Talk2Me, Robyn</h4>
-            <p class="rseries-meta">Small-Medium · ~40.2M Parameters</p>
-            <ul>
-              <li>Model dimension: 384 · Attention heads: 6</li>
-              <li>Encoder layers: 8 · Decoder layers: 4</li>
-              <li>Semantic slots: 64 · Entity slots: 64 · Latent dim: 12</li>
-              <li>Vocabulary: 16,000 tokens · 1.54M pretraining pairs</li>
-            </ul>
-          </article>
-        </div>
-
-        <h3 class="about-h2">Shared Specifications</h3>
-        <ul class="shared-list">
-          <li>Architecture: Encoder–Decoder Transformer</li>
-          <li>Tokenizer: SentencePiece BPE</li>
-          <li>Max context: 1,024 tokens · Max target: 48 tokens</li>
-          <li>Decoding: Repetition penalty 1.25 (≥3 chars) · 3-gram blocking</li>
-        </ul>
-      </div>
-    </dialog>
-
-    <!-- BOTTOM-LEFT: MINI DIAGRAM + LABEL -->
+    <!-- BOTTOM-LEFT: MINI DIAGRAM + LABEL (matches index.astro) -->
     <aside class="corner bottom-left">
       <div class="credit-row">
-        <svg class="mini-diagram" width="42" height="18" viewBox="0 0 68 28" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="14" cy="14" r="11" />
-          <circle cx="34" cy="14" r="11" />
-          <circle cx="54" cy="14" r="11" />
+        <svg class="mini-diagram" width="38" height="18" viewBox="0 0 60 28" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="19" cy="14" r="11" />
+          <circle cx="41" cy="14" r="11" />
         </svg>
-        <span class="inspired-text" id="bottomCreditText">Talk2Me, Rosalia</span>
+        <span class="inspired-text" id="bottomCreditText">Talk2Me, Robyn (Immediately)</span>
       </div>
     </aside>
 
@@ -172,35 +128,14 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         { label: 'creative 0.95', temperature: 0.95 },
       ] as const;
 
-      const MODEL_ORDER = ['rosalia', 'robyn', 'robyn-immediately'] as const;
-      type ModelId = (typeof MODEL_ORDER)[number];
-
-      const engines = new Map<ModelId, Talk2MeEngine>();
-      function getEngine(id: ModelId): Talk2MeEngine {
-        let e = engines.get(id);
-        if (!e) {
-          e = new Talk2MeEngine(id);
-          engines.set(id, e);
-        }
-        return e;
-      }
-
-      let modelSelIdx = 0;
-      let currentModelId: ModelId = MODEL_ORDER[modelSelIdx];
-      let engine = getEngine(currentModelId);
-      let spec = MODEL_CONFIGS[currentModelId];
+      const engine = new Talk2MeEngine('robyn-immediately');
+      const spec = MODEL_CONFIGS['robyn-immediately'];
 
       const turns: DialogueTurn[] = [];
       let isGenerating = false;
       let modeIdx = 0;
       let lastCtxCount = 0;
 
-      const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
-
-      const chatScroll = document.getElementById('chatScroll') as HTMLElement;
-      const aboutModal = document.getElementById('aboutModal') as HTMLDialogElement;
-      const aboutBtn = document.getElementById('aboutBtn') as HTMLButtonElement;
-      const closeAboutBtn = document.getElementById('closeAboutBtn') as HTMLButtonElement;
       const heroTitle = document.getElementById('heroTitle') as HTMLHeadingElement;
       const bottomCreditText = document.getElementById('bottomCreditText') as HTMLSpanElement;
       const statusText = document.getElementById('statusText') as HTMLSpanElement;
@@ -208,53 +143,41 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
       const progressTrack = document.getElementById('progressTrack') as HTMLDivElement;
       const progressFill = document.getElementById('progressFill') as HTMLDivElement;
       const ctxBadge = document.getElementById('ctxBadge') as HTMLSpanElement;
+
+      const messagesPane = document.getElementById('messagesPane') as HTMLDivElement;
       const emptyState = document.getElementById('emptyState') as HTMLDivElement;
       const chatThread = document.getElementById('chatThread') as HTMLDivElement;
       const promptsGrid = document.getElementById('promptsGrid') as HTMLDivElement;
       const shufflePromptsBtn = document.getElementById('shufflePromptsBtn') as HTMLButtonElement;
       const clearChatBtn = document.getElementById('clearChatBtn') as HTMLButtonElement;
       const tempCycleBtn = document.getElementById('tempCycleBtn') as HTMLButtonElement;
-      const modelCycleBtn = document.getElementById('modelCycleBtn') as HTMLButtonElement;
+
       const chatForm = document.getElementById('chatForm') as HTMLFormElement;
       const promptInput = document.getElementById('promptInput') as HTMLTextAreaElement;
       const sendBtn = document.getElementById('sendBtn') as HTMLButtonElement;
-
-      const bgRosalia = document.getElementById('bgRosalia') as HTMLDivElement;
-      const bgRobyn = document.getElementById('bgRobyn') as HTMLDivElement;
-
-      function scrollToBottom(): void {
-        chatScroll.scrollTop = chatScroll.scrollHeight;
-      }
 
       function setStatus(pct: number, text: string, isError = false): void {
         statusText.textContent = text;
         statusText.classList.toggle('is-error', isError);
         progressFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-        progressTrack.classList.toggle('hidden', !(pct > 0 && pct < 100 && !isError));
+        const showTrack = pct > 0 && pct < 100 && !isError;
+        progressTrack.classList.toggle('hidden', !showTrack);
       }
 
       function syncModelUI(): void {
+        const maxCtx = engine.ctxLen;
         heroTitle.textContent = spec.label;
-        modelCycleBtn.textContent = spec.label;
         bottomCreditText.textContent = spec.label;
         promptInput.placeholder = `Message ${spec.label}…`;
-        ctxBadge.textContent = `${lastCtxCount} / ${engine.ctxLen} tok`;
+        ctxBadge.textContent = `${lastCtxCount} / ${maxCtx} tok`;
 
         if (engine.isReady) {
           setStatus(100, `${spec.label} ready`);
           loadModelBtn.classList.add('hidden');
         } else {
-          setStatus(0, `${spec.label} not loaded (~${spec.approxSizeMb} MB)`);
+          setStatus(0, `${spec.label} (~${spec.approxSizeMb} MB) — loads on click or send`);
           loadModelBtn.classList.remove('hidden');
           loadModelBtn.disabled = false;
-        }
-
-        if (currentModelId === 'rosalia') {
-          bgRosalia.classList.add('active');
-          bgRobyn.classList.remove('active');
-        } else {
-          bgRobyn.classList.add('active');
-          bgRosalia.classList.remove('active');
         }
       }
 
@@ -295,10 +218,110 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         }
       }
 
-      function appendMessage(role: 'user' | 'assistant', text: string): {
-        bodyEl: HTMLDivElement;
-        metaEl: HTMLDivElement;
-      } {
+      function setTypingIndicator(el: HTMLElement): void {
+        el.innerHTML =
+          '<span class="typing-dots" aria-label="typing"><span></span><span></span><span></span></span>';
+      }
+
+      function createWordStreamRenderer(bodyEl: HTMLElement) {
+        let latestTarget = '';
+        let revealedCount = 0;
+        let timerId: number | null = null;
+        let finishResolve: (() => void) | null = null;
+        let isFinishing = false;
+
+        const caret = document.createElement('span');
+        caret.className = 'stream-caret';
+        caret.setAttribute('aria-hidden', 'true');
+
+        function splitWords(text: string): string[] {
+          return text.match(/\S+\s*/g) ?? [];
+        }
+
+        function syncPrefix(words: string[]): void {
+          const existingSpans = bodyEl.querySelectorAll('.word-reveal');
+          for (let i = 0; i < Math.min(existingSpans.length, words.length); i++) {
+            if (existingSpans[i].textContent !== words[i]) {
+              existingSpans[i].textContent = words[i];
+            }
+          }
+        }
+
+        function stopTimer(): void {
+          if (timerId !== null) {
+            window.clearInterval(timerId);
+            timerId = null;
+          }
+        }
+
+        function step(): void {
+          const words = splitWords(latestTarget);
+          if (revealedCount === 0 && words.length > 0) {
+            bodyEl.textContent = '';
+            bodyEl.appendChild(caret);
+          }
+
+          if (revealedCount < words.length) {
+            syncPrefix(words);
+            const span = document.createElement('span');
+            span.className = 'word-reveal';
+            span.textContent = words[revealedCount];
+            bodyEl.insertBefore(span, caret);
+            revealedCount += 1;
+            messagesPane.scrollTop = messagesPane.scrollHeight;
+            return;
+          }
+
+          if (isFinishing) {
+            stopTimer();
+            bodyEl.textContent = latestTarget;
+            finishResolve?.();
+            finishResolve = null;
+          }
+        }
+
+        function ensureTimer(intervalMs: number): void {
+          if (timerId !== null) return;
+          timerId = window.setInterval(step, intervalMs);
+        }
+
+        return {
+          push(partial: string): void {
+            if (!partial) return;
+            latestTarget = partial;
+            ensureTimer(28);
+            step();
+          },
+          finish(finalText: string): Promise<void> {
+            latestTarget = finalText;
+            const remaining = Math.max(0, splitWords(finalText).length - revealedCount);
+            if (remaining === 0) {
+              stopTimer();
+              bodyEl.textContent = finalText;
+              return Promise.resolve();
+            }
+            isFinishing = true;
+            stopTimer();
+            const stepMs = Math.max(14, Math.min(26, Math.floor(320 / remaining)));
+            return new Promise((resolve) => {
+              finishResolve = resolve;
+              ensureTimer(stepMs);
+              step();
+            });
+          },
+          cancel(): void {
+            stopTimer();
+            finishResolve?.();
+            finishResolve = null;
+          },
+        };
+      }
+
+      function appendMessage(
+        role: 'user' | 'assistant',
+        text: string,
+        typing = false
+      ): { bodyEl: HTMLDivElement; metaEl: HTMLDivElement } {
         emptyState.classList.add('hidden');
         chatThread.classList.remove('hidden');
 
@@ -310,7 +333,11 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
         const bodyEl = document.createElement('div');
         bodyEl.className = 'msg-body';
-        bodyEl.textContent = text;
+        if (typing) {
+          setTypingIndicator(bodyEl);
+        } else {
+          bodyEl.textContent = text;
+        }
 
         const metaEl = document.createElement('div');
         metaEl.className = 'msg-meta';
@@ -318,16 +345,8 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         bubble.appendChild(bodyEl);
         row.append(bubble, metaEl);
         chatThread.appendChild(row);
-        scrollToBottom();
+        messagesPane.scrollTo({ top: messagesPane.scrollHeight, behavior: 'smooth' });
         return { bodyEl, metaEl };
-      }
-
-      function appendTypingMessage(): { bodyEl: HTMLDivElement; metaEl: HTMLDivElement } {
-        const parts = appendMessage('assistant', '');
-        parts.bodyEl.classList.add('is-waiting');
-        parts.bodyEl.innerHTML =
-          '<span class="typing-dots" aria-label="Talk2Me is typing"><span></span><span></span><span></span></span>';
-        return parts;
       }
 
       async function handleSend(): Promise<void> {
@@ -335,6 +354,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         if (!text || isGenerating) return;
 
         isGenerating = true;
+        document.body.classList.add('is-generating');
         sendBtn.disabled = true;
         promptInput.value = '';
         promptInput.style.height = 'auto';
@@ -342,15 +362,17 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         turns.push({ role: 'user', text });
         appendMessage('user', text);
 
-        const { bodyEl, metaEl } = appendTypingMessage();
+        const { bodyEl, metaEl } = appendMessage('assistant', '', true);
+        const streamer = createWordStreamRenderer(bodyEl);
 
         const ready = await bootEngine();
         if (!ready) {
+          streamer.cancel();
           turns.pop();
-          bodyEl.classList.remove('is-waiting');
           bodyEl.textContent = 'Model failed to load. Check status below and retry.';
           bodyEl.classList.add('is-error');
           isGenerating = false;
+          document.body.classList.remove('is-generating');
           sendBtn.disabled = false;
           return;
         }
@@ -361,19 +383,14 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
           const result = await engine.generateReply(turns, {
             temperature,
             topP: 0.9,
-            repetitionPenalty: 1.25,
+            repetitionPenalty: temperature > 0 ? 1.15 : 1.0,
             onToken: (partial) => {
-              if (!partial) return;
-              bodyEl.classList.remove('is-waiting');
-              bodyEl.classList.add('is-streaming');
-              bodyEl.textContent = partial;
-              scrollToBottom();
+              streamer.push(partial);
             },
           });
 
           const finalReply = result.replyText || '(empty output)';
-          bodyEl.classList.remove('is-waiting', 'is-streaming');
-          bodyEl.textContent = finalReply;
+          await streamer.finish(finalReply);
           turns.push({ role: 'assistant', text: finalReply });
 
           lastCtxCount = result.ctxTokenCount;
@@ -382,16 +399,18 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
             ? `entities: ${result.entities.slice(0, 6).join(', ')} · `
             : '';
           metaEl.textContent = `${spec.label} · ${entPart}${result.tokenIds.length} tok · ${result.elapsedMs} ms`;
+          metaEl.classList.add('is-visible');
         } catch (err) {
+          streamer.cancel();
           const msg = err instanceof Error ? err.message : String(err);
-          bodyEl.classList.remove('is-waiting', 'is-streaming');
           bodyEl.textContent = `Generation error: ${msg}`;
           bodyEl.classList.add('is-error');
         } finally {
           isGenerating = false;
+          document.body.classList.remove('is-generating');
           sendBtn.disabled = false;
-          if (!isCoarsePointer) promptInput.focus();
-          scrollToBottom();
+          promptInput.focus();
+          messagesPane.scrollTo({ top: messagesPane.scrollHeight, behavior: 'smooth' });
         }
       }
 
@@ -411,43 +430,27 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
         }
       }
 
-      function resetConversation(): void {
-        turns.length = 0;
-        lastCtxCount = 0;
-        chatThread.innerHTML = '';
-        chatThread.classList.add('hidden');
-        emptyState.classList.remove('hidden');
-        renderSamplePrompts();
-        syncModelUI();
-      }
-
-      function switchModel(): void {
-        if (isGenerating) return;
-        modelSelIdx = (modelSelIdx + 1) % MODEL_ORDER.length;
-        currentModelId = MODEL_ORDER[modelSelIdx];
-        engine = getEngine(currentModelId);
-        spec = MODEL_CONFIGS[currentModelId];
-        resetConversation();
-      }
-
-      aboutBtn.addEventListener('click', () => aboutModal.showModal());
-      closeAboutBtn.addEventListener('click', () => aboutModal.close());
-      aboutModal.addEventListener('click', (e) => {
-        if (e.target === aboutModal) aboutModal.close();
+      loadModelBtn.addEventListener('click', () => {
+        void bootEngine();
       });
 
-      modelCycleBtn.addEventListener('click', switchModel);
-      loadModelBtn.addEventListener('click', () => { void bootEngine(); });
       tempCycleBtn.addEventListener('click', () => {
         modeIdx = (modeIdx + 1) % SAMPLING_MODES.length;
         tempCycleBtn.textContent = SAMPLING_MODES[modeIdx].label;
       });
 
       shufflePromptsBtn.addEventListener('click', renderSamplePrompts);
+
       clearChatBtn.addEventListener('click', () => {
         if (isGenerating) return;
-        resetConversation();
-        if (!isCoarsePointer) promptInput.focus();
+        turns.length = 0;
+        lastCtxCount = 0;
+        chatThread.innerHTML = '';
+        chatThread.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        ctxBadge.textContent = `0 / ${engine.ctxLen} tok`;
+        renderSamplePrompts();
+        promptInput.focus();
       });
 
       chatForm.addEventListener('submit', (e) => {
@@ -456,7 +459,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
       });
 
       promptInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey && !isCoarsePointer && !e.isComposing) {
+        if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           void handleSend();
         }
@@ -464,12 +467,12 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
       promptInput.addEventListener('input', () => {
         promptInput.style.height = 'auto';
-        promptInput.style.height = `${Math.min(promptInput.scrollHeight, 160)}px`;
+        promptInput.style.height = `${Math.min(promptInput.scrollHeight, 130)}px`;
       });
 
       syncModelUI();
       renderSamplePrompts();
-      if (!isCoarsePointer) promptInput.focus();
+      promptInput.focus();
     </script>
   </body>
 </html>
@@ -482,14 +485,7 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   }
 
   :root {
-    --bg: #ffffff;
-    --fg: #000000;
-    --muted: #71717a;
-    --border: #e4e4e7;
-    --bubble-bot: rgba(244, 244, 245, 0.92);
-    --error: #b91c1c;
-    --font-size-brand: clamp(1.8rem, 3.8vw, 3.2rem);
-    --font-size-nav: clamp(1.3rem, 2.8vw, 2.4rem);
+    --site-font-size: clamp(1.85rem, 3.2vw, 2.75rem);
   }
 
   html, body {
@@ -497,8 +493,8 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
-    background: var(--bg);
-    color: var(--fg);
+    background-color: #ffffff;
+    color: #000000;
     font-family: 'Google Sans Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-weight: 400;
     -webkit-font-smoothing: antialiased;
@@ -507,78 +503,37 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
   .hidden { display: none !important; }
 
-  .bg-container {
+  /* ── CORNER CHROME (Exact match with index.astro) ── */
+  .corner {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 1;
-    pointer-events: none;
-    overflow: hidden;
-  }
-
-  .bg-layer {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    opacity: 0.95;
-    transform: scale(1.02);
-    transition: opacity 1.5s cubic-bezier(0.25, 1, 0.5, 1), transform 1.5s cubic-bezier(0.25, 1, 0.5, 1);
-  }
-
-  .bg-layer.active {
-    opacity: 0.045;
-    transform: scale(1);
-  }
-
-  .bg-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: radial-gradient(circle at center, transparent 20%, var(--bg) 95%);
-    pointer-events: none;
-  }
-
-  .site-header {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
     z-index: 50;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    padding: clamp(14px, 2.5vw, 24px) clamp(16px, 3vw, 32px);
-    pointer-events: none;
+    user-select: none;
   }
 
-  .brand-wrap,
-  .nav-wrap {
-    pointer-events: auto;
+  .top-left {
+    top: 20px;
+    left: 24px;
   }
 
-  .brand-link,
-  .nav-btn {
+  .brand-link {
+    font-size: var(--site-font-size);
     font-family: inherit;
-    font-size: var(--font-size-brand);
     font-weight: 400;
     letter-spacing: -0.04em;
-    color: var(--fg);
+    color: #000000;
     text-decoration: none;
-    line-height: 1.05;
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
+    line-height: 1;
+    display: inline-block;
     transition: opacity 0.15s ease;
+  }
+
+  .brand-link:hover {
+    opacity: 0.5;
+  }
+
+  .top-right {
+    top: 18px;
+    right: 24px;
   }
 
   .nav-list {
@@ -587,26 +542,37 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     flex-direction: column;
     align-items: flex-end;
     gap: 0px;
+    margin: 0;
+    padding: 0;
   }
 
-  .nav-list .nav-btn {
-    font-size: var(--font-size-nav);
+  .nav-list a,
+  .nav-btn {
+    font-size: var(--site-font-size);
+    font-family: inherit;
     font-weight: 400;
-    line-height: 1.1;
+    letter-spacing: -0.04em;
+    color: #000000;
+    text-decoration: none;
+    line-height: 1.08;
+    display: block;
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    text-align: right;
+    transition: opacity 0.15s ease;
   }
 
-  .brand-link:hover,
-  .nav-btn:hover { opacity: 0.4; }
-
-  .corner {
-    position: fixed;
-    z-index: 50;
-    user-select: none;
+  .nav-list a:hover,
+  .nav-btn:hover {
+    opacity: 0.4;
   }
 
   .bottom-left {
-    bottom: clamp(14px, 2vw, 22px);
-    left: clamp(16px, 3vw, 32px);
+    bottom: 22px;
+    left: 24px;
   }
 
   .credit-row {
@@ -615,181 +581,300 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     gap: 12px;
   }
 
-  .mini-diagram { color: var(--fg); flex-shrink: 0; }
+  .mini-diagram {
+    color: #000000;
+    flex-shrink: 0;
+  }
 
   .inspired-text {
-    font-size: 0.92rem;
+    font-size: 0.75rem;
     letter-spacing: -0.01em;
-    color: var(--muted);
+    color: #71717a;
     line-height: 1.2;
   }
 
+  /* ── 5-COLOR ACCENT STRIPE ── */
   .bottom-stripe {
     position: fixed;
     bottom: 0;
-    left: 42%;
+    left: 38%;
     right: 18%;
-    height: 14px;
+    height: 16px;
     display: flex;
     z-index: 40;
     pointer-events: none;
     border-top: 1px solid rgba(0, 0, 0, 0.08);
   }
   .stripe-block { flex: 1; height: 100%; }
-  .stripe-white { background-color: #ffffff; border: 1px solid var(--border); }
+  .stripe-white { background-color: #ffffff; border: 1px solid #e4e4e7; }
   .stripe-black { background-color: #000000; }
   .stripe-sakura { background-color: #ffb7c5; }
   .stripe-blue { background-color: #0038a8; }
   .stripe-mustard { background-color: #e1ad01; }
 
-  .app {
+  /* ── SUBTLE CIRCLE BACKDROP ── */
+  .circle-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
     display: flex;
-    flex-direction: column;
-    height: 100%;
-    width: 100%;
-    position: relative;
-    z-index: 5;
+    align-items: center;
+    justify-content: center;
   }
 
-  .chat {
+  .circle-bg svg {
+    width: min(88vw, 88dvh);
+    height: min(88vw, 88dvh);
+  }
+
+  .circle-bg circle {
+    fill: none;
+    stroke: rgba(0, 0, 0, 0.08);
+    stroke-width: 2px;
+    transform-origin: center;
+    transform-box: fill-box;
+    transition: stroke 0.3s ease;
+  }
+
+  :global(body.is-generating) .circle-bg circle {
+    animation: t2mCirclePulse 2.2s ease-in-out infinite;
+  }
+
+  @keyframes t2mCirclePulse {
+    0%, 100% {
+      stroke: rgba(0, 0, 0, 0.08);
+      transform: scale(1);
+    }
+    50% {
+      stroke: rgba(0, 0, 0, 0.22);
+      transform: scale(1.012);
+    }
+  }
+
+  /* ── SPACIOUS CHAT WORKSPACE ── */
+  .chat-shell {
+    position: relative;
+    z-index: 10;
+    width: min(720px, 100%);
+    height: 100dvh;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 88px 20px 32px;
+    gap: 12px;
+  }
+
+  .messages-pane {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 4px;
     scrollbar-width: thin;
   }
 
-  .chat-inner {
-    width: 100%;
-    max-width: min(840px, 92vw);
-    margin: 0 auto;
-    padding: clamp(120px, 16vh, 150px) 16px 28px;
-    min-height: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
+  /* Empty / Welcome State */
   .empty-state {
     margin: auto 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 16px;
     text-align: center;
   }
 
   .empty-state h1 {
-    font-size: clamp(2.2rem, 4vw, 3.2rem);
+    font-size: clamp(1.7rem, 3.5vw, 2.3rem);
     font-weight: 500;
     letter-spacing: -0.04em;
   }
 
-  .subtitle {
-    font-size: clamp(0.95rem, 1.5vw, 1.15rem);
-    color: var(--muted);
+  .hf-pill-link {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.82rem;
+    font-weight: 500;
     letter-spacing: -0.015em;
+    color: #18181b;
+    text-decoration: none;
+    padding: 5px 14px;
+    border: 1px solid #d4d4d8;
+    border-radius: 999px;
+    background: #ffffff;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .hf-pill-link:hover {
+    border-color: #000000;
+    background: #fafafa;
   }
 
   .starter-box {
     width: 100%;
-    max-width: 620px;
-    margin-top: 18px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     text-align: left;
+    margin-top: 4px;
   }
 
   .starter-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 0.9rem;
-    color: var(--muted);
-    padding: 0 4px;
+    font-size: 0.78rem;
+    color: #71717a;
+    padding: 0 2px;
   }
 
   .prompts-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
   }
 
   :global(.prompt-chip) {
     font-family: inherit;
-    font-size: 0.95rem;
-    line-height: 1.4;
+    font-size: 0.84rem;
+    line-height: 1.38;
     letter-spacing: -0.015em;
     text-align: left;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(8px);
+    padding: 11px 14px;
+    border: 1px solid #e4e4e7;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.92);
     color: #18181b;
     cursor: pointer;
     transition: border-color 0.15s ease, background-color 0.15s ease;
   }
 
   :global(.prompt-chip:hover) {
-    border-color: var(--fg);
+    border-color: #000000;
     background: #fafafa;
   }
 
+  /* Chat Bubbles */
   .chat-thread {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
 
   :global(.msg-row) {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    max-width: min(84%, 700px);
+    max-width: 82%;
   }
 
-  :global(.msg-user) { align-self: flex-end; align-items: flex-end; }
-  :global(.msg-assistant) { align-self: flex-start; align-items: flex-start; }
+  :global(.msg-user) {
+    align-self: flex-end;
+    align-items: flex-end;
+    animation: t2mMsgInUser 0.26s cubic-bezier(0.22, 1.15, 0.36, 1) both;
+  }
+
+  :global(.msg-assistant) {
+    align-self: flex-start;
+    align-items: flex-start;
+    animation: t2mMsgInAssistant 0.28s cubic-bezier(0.22, 1.15, 0.36, 1) both;
+  }
 
   :global(.msg-bubble) {
-    padding: 12px 16px;
-    backdrop-filter: blur(6px);
+    padding: 10px 15px;
   }
 
   :global(.msg-user .msg-bubble) {
-    background: var(--fg);
+    background: #000000;
     color: #ffffff;
-    border-radius: 20px 20px 4px 20px;
+    border-radius: 18px 18px 4px 18px;
   }
 
   :global(.msg-assistant .msg-bubble) {
-    background: var(--bubble-bot);
-    color: var(--fg);
-    border: 1px solid rgba(228, 228, 231, 0.8);
-    border-radius: 20px 20px 20px 4px;
+    background: #f4f4f5;
+    color: #000000;
+    border-radius: 18px 18px 18px 4px;
   }
 
   :global(.msg-body) {
-    font-size: clamp(1rem, 1.2vw, 1.15rem);
-    line-height: 1.5;
+    font-size: 0.95rem;
+    line-height: 1.48;
     letter-spacing: -0.012em;
     white-space: pre-wrap;
     word-break: break-word;
   }
 
-  :global(.msg-body.is-error) { color: var(--error); }
-
-  :global(.msg-body.is-streaming::after) {
-    content: '▍';
-    display: inline-block;
-    margin-left: 2px;
-    color: var(--muted);
-    animation: t2mCaret 0.9s steps(2, start) infinite;
+  :global(.msg-body.is-error) {
+    color: #b91c1c;
   }
 
-  @keyframes t2mCaret {
-    to { visibility: hidden; }
+  :global(.msg-meta) {
+    font-size: 0.7rem;
+    color: #a1a1aa;
+    padding: 0 4px;
+    opacity: 0;
+    transform: translateY(2px);
+    transition: opacity 0.24s ease, transform 0.24s ease;
+  }
+
+  :global(.msg-meta.is-visible) {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  :global(.word-reveal) {
+    display: inline;
+    animation: t2mWordIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  :global(.stream-caret) {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    background: #000000;
+    vertical-align: -0.15em;
+    margin-left: 2px;
+    border-radius: 1px;
+    animation: t2mCaretBlink 0.75s steps(2, start) infinite;
+  }
+
+  @keyframes t2mMsgInUser {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes t2mMsgInAssistant {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes t2mWordIn {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes t2mCaretBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
   }
 
   :global(.typing-dots) {
@@ -801,48 +886,54 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   }
 
   :global(.typing-dots span) {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
-    background-color: var(--muted);
+    background-color: #71717a;
     animation: t2mDotBounce 1.1s infinite ease-in-out both;
   }
 
-  :global(.typing-dots span:nth-child(2)) { animation-delay: 0.16s; }
-  :global(.typing-dots span:nth-child(3)) { animation-delay: 0.32s; }
+  :global(.typing-dots span:nth-child(2)) {
+    animation-delay: 0.16s;
+  }
+
+  :global(.typing-dots span:nth-child(3)) {
+    animation-delay: 0.32s;
+  }
 
   @keyframes t2mDotBounce {
-    0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
-    40% { transform: translateY(-5px); opacity: 1; }
+    0%, 80%, 100% {
+      transform: translateY(0);
+      opacity: 0.4;
+    }
+    40% {
+      transform: translateY(-5px);
+      opacity: 1;
+    }
   }
 
-  :global(.msg-meta) {
-    font-size: 0.8rem;
-    color: #a1a1aa;
-    padding: 0 4px;
-  }
-
-  .composer-wrap {
-    flex-shrink: 0;
+  /* Composer Dock */
+  .composer-dock {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px clamp(16px, 3vw, 32px) calc(14px + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(10px);
+    gap: 6px;
+    flex-shrink: 0;
   }
 
   .status-bar {
-    max-width: min(840px, 100%);
-    width: 100%;
-    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.75rem;
+    color: #71717a;
+    padding: 0 4px;
+  }
+
+  .status-line {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 0.88rem;
-    color: var(--muted);
   }
 
   .status-right {
@@ -853,19 +944,19 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   }
 
   .ctx-counter {
-    font-size: 0.82rem;
+    font-size: 0.72rem;
     color: #a1a1aa;
     white-space: nowrap;
   }
 
-  #statusText.is-error { color: var(--error); }
+  #statusText.is-error {
+    color: #b91c1c;
+  }
 
   .progress-track {
-    max-width: min(840px, 100%);
     width: 100%;
-    height: 2px;
-    margin: 0 auto;
-    background: var(--border);
+    height: 3px;
+    background: #e4e4e7;
     border-radius: 999px;
     overflow: hidden;
   }
@@ -873,39 +964,37 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
   .progress-fill {
     width: 0%;
     height: 100%;
-    background: var(--fg);
+    background: #000000;
     transition: width 0.15s ease;
   }
 
-  .composer {
-    max-width: min(840px, 100%);
-    width: 100%;
-    margin: 0 auto;
+  .composer-box {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 12px 14px;
-    border: 1.5px solid var(--fg);
+    padding: 11px 14px;
+    border: 1.5px solid #000000;
     border-radius: 22px;
-    background: rgba(255, 255, 255, 0.98);
+    background: rgba(255, 255, 255, 0.96);
   }
 
   textarea {
     width: 100%;
     font-family: inherit;
-    font-size: clamp(1rem, 1.2vw, 1.15rem);
+    font-size: 0.96rem;
     letter-spacing: -0.012em;
-    padding: 4px 6px;
+    padding: 2px 4px;
     border: none;
     background: transparent;
-    color: var(--fg);
+    color: #000000;
     resize: none;
     line-height: 1.45;
     outline: none;
-    max-height: 180px;
   }
 
-  textarea::placeholder { color: #a1a1aa; }
+  textarea::placeholder {
+    color: #a1a1aa;
+  }
 
   .composer-actions {
     display: flex;
@@ -918,26 +1007,39 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+  }
+
+  .model-tag {
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: #52525b;
+    padding: 0 2px;
   }
 
   .pill-mini-btn {
     font-family: inherit;
-    font-size: 0.88rem;
+    font-size: 0.76rem;
     font-weight: 500;
     letter-spacing: -0.01em;
-    padding: 6px 14px;
+    padding: 4px 11px;
     border: 1px solid #d4d4d8;
     border-radius: 999px;
-    background: var(--bg);
+    background: #ffffff;
     color: #18181b;
     cursor: pointer;
     white-space: nowrap;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+  }
+
+  .pill-mini-btn:active:not(:disabled),
+  .send-pill:active:not(:disabled),
+  :global(.prompt-chip:active) {
+    transform: scale(0.97);
   }
 
   .pill-mini-btn:hover {
-    border-color: var(--fg);
+    border-color: #000000;
     background: #fafafa;
   }
 
@@ -948,201 +1050,108 @@ import { ORT_SCRIPT_URL } from '../lib/talktome/talktome-engine';
 
   .send-pill {
     font-family: inherit;
-    font-size: 0.95rem;
+    font-size: 0.84rem;
     font-weight: 500;
     letter-spacing: -0.02em;
-    padding: 8px 20px;
+    padding: 7px 18px;
     border: none;
     border-radius: 999px;
-    background: var(--fg);
+    background: #000000;
     color: #ffffff;
     cursor: pointer;
     transition: opacity 0.15s ease;
   }
 
-  .send-pill:hover { opacity: 0.82; }
-  .send-pill:disabled { opacity: 0.35; cursor: not-allowed; }
-
-  .about-modal {
-    width: min(580px, 90vw);
-    max-height: 80vh;
-    max-height: 80dvh;
-    padding: 28px;
-    border: 1.5px solid var(--fg);
-    border-radius: 24px;
-    background: var(--bg);
-    color: var(--fg);
-    box-shadow: 0 25px 70px rgba(0, 0, 0, 0.22);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    margin: auto;
+  .send-pill:hover {
+    opacity: 0.82;
   }
 
-  .about-modal::backdrop {
-    background: rgba(0, 0, 0, 0.25);
-    backdrop-filter: blur(8px);
+  .send-pill:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
   }
 
-  .about-modal[open] {
-    animation: t2mModalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  @keyframes t2mModalIn {
-    from {
-      opacity: 0;
-      transform: scale(0.96) translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1) translateY(0);
+  /* ── RESPONSIVE (Matches index.astro mobile rules) ── */
+  @media (max-width: 1080px) {
+    .bottom-left {
+      display: none;
     }
   }
 
-  .about-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 6px;
-    flex-shrink: 0;
-  }
-
-  .about-title {
-    font-size: 1.7rem;
-    font-weight: 500;
-    letter-spacing: -0.04em;
-    line-height: 1;
-  }
-
-  .about-tagline {
-    font-size: 0.95rem;
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    color: var(--muted);
-    margin-bottom: 20px;
-    flex-shrink: 0;
-  }
-
-  .about-scroll-content {
-    flex: 1;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    padding-right: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .about-p {
-    font-size: 0.92rem;
-    line-height: 1.55;
-    color: #3f3f46;
-  }
-
-  .about-h2 {
-    font-size: 1.1rem;
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    margin-top: 18px;
-    margin-bottom: 4px;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 4px;
-  }
-
-  .rseries-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .rseries-item {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .rseries-item h4 {
-    font-size: 1rem;
-    font-weight: 500;
-    letter-spacing: -0.02em;
-  }
-
-  .rseries-meta {
-    font-size: 0.82rem;
-    font-weight: 500;
-    color: var(--muted);
-  }
-
-  .rseries-item ul,
-  .shared-list {
-    padding-left: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 0.85rem;
-    line-height: 1.45;
-    color: #3f3f46;
-  }
-
-  @media (max-width: 680px) {
-    .site-header {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 4px;
-      padding: 16px 18px 10px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 70%, rgba(255, 255, 255, 0) 100%);
+  @media (max-width: 860px), (max-height: 480px) {
+    :root {
+      --site-font-size: clamp(1.05rem, 3.8vw, 1.35rem);
     }
 
-    .brand-link {
-      font-size: 1.85rem;
-      letter-spacing: -0.03em;
+    .top-left {
+      top: calc(10px + env(safe-area-inset-top, 0px));
+      left: 14px;
     }
 
-    .nav-wrap {
-      width: 100%;
+    .top-right {
+      top: calc(32px + env(safe-area-inset-top, 0px));
+      left: 14px;
+      right: 14px;
     }
 
     .nav-list {
       flex-direction: row;
-      justify-content: flex-start;
+      flex-wrap: nowrap;
       align-items: center;
-      gap: 18px;
+      justify-content: flex-start;
+      gap: 14px;
     }
 
-    .nav-list .nav-btn {
-      font-size: 1.35rem;
-      line-height: 1.2;
+    .nav-list a,
+    .nav-btn {
+      font-size: clamp(0.95rem, 3.6vw, 1.15rem);
+      text-align: left;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .bottom-left { display: none; }
-    .bottom-stripe { left: 16%; right: 4%; height: 10px; }
-
-    .chat-inner {
-      padding: 115px 12px 18px;
-    }
-
-    .prompts-grid { grid-template-columns: 1fr; }
-    :global(.msg-row) { max-width: 90%; }
-    :global(.msg-body) { font-size: 1rem; }
-
-    .composer-wrap { padding-left: 12px; padding-right: 12px; }
-    .composer { padding: 10px 12px; }
-    textarea { font-size: 16px; }
-
-    .about-modal {
-      padding: 22px 18px;
-      width: 92vw;
-      max-height: 75dvh;
+    .chat-shell {
+      padding: calc(80px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px));
+      gap: 8px;
     }
   }
 
-  @media (min-width: 1440px) {
-    .chat-inner {
-      max-width: 960px;
+  @media (max-width: 640px), (max-height: 480px) {
+    .bottom-stripe {
+      bottom: 0;
+      left: 18%;
+      right: 6%;
+      height: calc(6px + env(safe-area-inset-bottom, 0px));
     }
-    .composer {
-      max-width: 960px;
+
+    .chat-shell {
+      padding: calc(80px + env(safe-area-inset-top, 0px)) 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .prompts-grid {
+      grid-template-columns: 1fr;
+    }
+
+    :global(.msg-row) {
+      max-width: 90%;
+    }
+
+    .pill-mini-btn,
+    .send-pill {
+      min-height: 44px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.msg-user),
+    :global(.msg-assistant),
+    :global(.word-reveal),
+    :global(body.is-generating) .circle-bg circle,
+    :global(.stream-caret),
+    :global(.typing-dots span) {
+      animation: none !important;
     }
   }
 </style>

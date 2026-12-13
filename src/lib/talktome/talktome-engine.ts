@@ -1,7 +1,7 @@
 /**
  * Talk2Me — Client-Side Latent Encoder-Decoder & Causal ONNX Runtime Engine
  * ───────────────────────────────────────────────────────────────────────────
- * Runs `Talk2Me, Rosalia`, `Talk2Me, Robyn`, and `Talk2Me, Robyn (Immediately)`
+ * Runs `Talk2Me, Robyn (Immediately)`
  * locally in the browser via ONNX Runtime Web.
  */
 
@@ -20,7 +20,7 @@ import {
 
 export { ORT_SCRIPT_URL };
 
-export type Talk2MeModelId = 'rosalia' | 'robyn' | 'robyn-immediately';
+export type Talk2MeModelId = 'robyn-immediately';
 
 export interface Talk2MeModelSpec {
   readonly id: Talk2MeModelId;
@@ -43,38 +43,6 @@ export interface Talk2MeModelSpec {
 }
 
 export const MODEL_CONFIGS: Record<Talk2MeModelId, Talk2MeModelSpec> = {
-  rosalia: {
-    id: 'rosalia',
-    label: 'Talk2Me, Rosalia',
-    basePath: '/Talk2Me/talktome-rosalia',
-    bpeModelUrl: '/Talk2Me/talktome-rosalia/talk2me_rosalia_bpe.model',
-    encoderUrl: '/Talk2Me/talktome-rosalia/talk2me_rosalia_encoder_int8.onnx',
-    decoderUrl: '/Talk2Me/talktome-rosalia/talk2me_rosalia_decoder_int8.onnx',
-    defaultCtxLen: 1024,
-    defaultTgtLen: 48,
-    defaultDModel: 256,
-    defaultKSem: 32,
-    defaultMEnt: 32,
-    defaultVocabSize: 12000,
-    approxSizeMb: 38,
-    fixedPrefix: true,
-  },
-  robyn: {
-    id: 'robyn',
-    label: 'Talk2Me, Robyn',
-    basePath: '/Talk2Me/talktome-robyn',
-    bpeModelUrl: '/Talk2Me/talktome-robyn/talk2me_rose_v2_bpe.model',
-    encoderUrl: '/Talk2Me/talktome-robyn/rose_v3_encoder_int8.onnx',
-    decoderUrl: '/Talk2Me/talktome-robyn/rose_v3_decoder_int8.onnx',
-    defaultCtxLen: 1024,
-    defaultTgtLen: 48,
-    defaultDModel: 384,
-    defaultKSem: 64,
-    defaultMEnt: 64,
-    defaultVocabSize: 16000,
-    approxSizeMb: 41,
-    fixedPrefix: true,
-  },
   'robyn-immediately': {
     id: 'robyn-immediately',
     label: 'Talk2Me, Robyn (Immediately)',
@@ -427,7 +395,7 @@ export class Talk2MeEngine {
   private causalSession: OrtSession | null = null;
   private initPromise: Promise<void> | null = null;
 
-  constructor(modelId: Talk2MeModelId = 'rosalia') {
+  constructor(modelId: Talk2MeModelId = 'robyn-immediately') {
     this.modelId = modelId;
   }
 

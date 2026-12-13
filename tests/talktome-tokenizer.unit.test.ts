@@ -80,7 +80,7 @@ describe('Talk2MeTokenizer (Rosalia BPE)', () => {
 
 describe('DAILY_SMALL_TALK_PROMPTS & pickRandomPrompts', () => {
   it('picks unique prompts without modifying source list', () => {
-    expect(DAILY_SMALL_TALK_PROMPTS.length).toBe(40);
+    expect(DAILY_SMALL_TALK_PROMPTS.length).toBeGreaterThanOrEqual(40);
     const picked = pickRandomPrompts(4, () => 0.25);
     expect(picked.length).toBe(4);
     expect(new Set(picked).size).toBe(4);

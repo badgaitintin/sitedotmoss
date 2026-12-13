@@ -25,7 +25,6 @@ const initialAge = computeAgeString();
     <!-- TOP-RIGHT: NAVIGATION MENU (desktop) / compact row under brand (mobile) -->
     <nav class="corner top-right" id="mainNav">
       <ul class="nav-list">
-        <li><a href="/legacy">legacy</a></li>
         <li><button type="button" class="nav-btn" id="navExperienceBtn" data-target="experience">experience</button></li>
         <li><button type="button" class="nav-btn" id="navProjectBtn" data-target="project">project</button></li>
         <li><button type="button" class="nav-btn" id="navCvBtn" data-target="cv">cv</button></li>
@@ -44,8 +43,8 @@ const initialAge = computeAgeString();
           <path id="arcVesicaLeftFlipped" d="M 800,733 A 450,450 0 0,1 800,167" fill="none" />
           <!-- 3. Center vesica right boundary -->
           <path id="arcVesicaRight" d="M 800,167 A 450,450 0 0,1 800,733" fill="none" />
-          <!-- 4. Circle 2 right boundary -->
-          <path id="arcCircle2Right" d="M 1118,132 A 450,450 0 0,1 1118,768" fill="none" />
+          <!-- 4. Circle 2 right boundary (-60deg to +60deg around 800,450 r=450) -->
+          <path id="arcCircle2Right" d="M 1025,60.3 A 450,450 0 0,1 1025,839.7" fill="none" />
         </defs>
 
         <circle cx="450" cy="450" r="450" class="venn-circle circle-left" />
@@ -67,7 +66,7 @@ const initialAge = computeAgeString();
         <g id="mossGroupLandscape" class="moss-arc-group">
           <text class="venn-text text-curved hover-link" id="mossTriggerBtn" dy="-14" style="cursor: pointer;">
             <textPath id="tpMossL" href="#arcCircle2LeftFlipped" startOffset="50%" text-anchor="middle">
-              Moss
+              Moss ↗
             </textPath>
           </text>
 
@@ -92,7 +91,7 @@ const initialAge = computeAgeString();
         <a href="/talktome" id="talk2meLinkL">
           <text class="venn-text text-curved hover-link" dy="38">
             <textPath href="#arcCircle2LeftFlipped" startOffset="74%" text-anchor="middle">
-              Talk2Me
+              Talk2Me (Project)
             </textPath>
           </text>
         </a>
@@ -119,15 +118,15 @@ const initialAge = computeAgeString();
         <g id="contactGroupLandscape" class="contact-arc-group">
           <a href="https://linkedin.com/in/tinnaphop-sonsang" target="_blank" rel="noopener noreferrer">
             <text class="venn-text text-curved hover-link contact-item-linkedin" dy="-14">
-              <textPath id="tpLinkedinL" href="#arcCircle2Right" startOffset="66%" text-anchor="middle">
+              <textPath id="tpLinkedinL" href="#arcCircle2Right" startOffset="58%" text-anchor="middle">
                 linkedin
               </textPath>
             </text>
           </a>
 
           <text class="venn-text text-curved hover-link contact-item-email" id="emailTriggerBtn" dy="-14" style="cursor: pointer;">
-            <textPath id="tpEmailL" href="#arcCircle2Right" startOffset="79%" text-anchor="middle">
-              email
+            <textPath id="tpEmailL" href="#arcCircle2Right" startOffset="74%" text-anchor="middle">
+              email ↗
             </textPath>
           </text>
 
@@ -166,7 +165,7 @@ const initialAge = computeAgeString();
         <g id="mossGroupPortrait" class="moss-arc-group">
           <text class="venn-text text-curved-portrait hover-link" id="mossTriggerBtnP" style="cursor: pointer;">
             <textPath id="tpMossP" href="#arcPortraitC2Top" startOffset="50%" text-anchor="middle">
-              Moss
+              Moss ↗
             </textPath>
           </text>
 
@@ -191,7 +190,7 @@ const initialAge = computeAgeString();
         <a href="/talktome" id="talk2meLinkP">
           <text class="venn-text text-curved-portrait hover-link" dy="56">
             <textPath href="#arcPortraitC2Top" startOffset="74%" text-anchor="middle">
-              Talk2Me
+              Talk2Me (Project)
             </textPath>
           </text>
         </a>
@@ -232,7 +231,7 @@ const initialAge = computeAgeString();
 
           <text class="venn-text text-curved-portrait hover-link" id="emailTriggerBtnP" style="cursor: pointer;">
             <textPath id="tpEmailP" href="#arcPortraitC2Bottom" startOffset="59%" text-anchor="middle">
-              email
+              email ↗
             </textPath>
           </text>
 
@@ -711,9 +710,9 @@ const initialAge = computeAgeString();
         animateArcGroup(
           'emailL',
           [
-            { el: tpLinkedinL, closed: 66, open: 24 },
-            { el: tpEmailL, closed: 79, open: 42 },
-            { el: tpActualEmailL, closed: 102, open: 78 },
+            { el: tpLinkedinL, closed: 58, open: 16 },
+            { el: tpEmailL, closed: 74, open: 33 },
+            { el: tpActualEmailL, closed: 102, open: 68 },
           ],
           [actualEmailL],
           emailPushed
@@ -721,9 +720,9 @@ const initialAge = computeAgeString();
         animateArcGroup(
           'emailP',
           [
-            { el: tpLinkedinP, closed: 41, open: 15 },
-            { el: tpEmailP, closed: 59, open: 33 },
-            { el: tpActualEmailP, closed: 102, open: 68 },
+            { el: tpLinkedinP, closed: 41, open: 14 },
+            { el: tpEmailP, closed: 59, open: 32 },
+            { el: tpActualEmailP, closed: 102, open: 69 },
           ],
           [actualEmailP],
           emailPushed
@@ -1491,10 +1490,10 @@ const initialAge = computeAgeString();
     border: 1px solid #27272a;
   }
 
-  /* ── SMALL MOBILE BREAKPOINT (iPhone 12 Mini 375px & up to 640px) ── */
-  @media (max-width: 640px) {
+  /* ── SMALL MOBILE & SHORT LANDSCAPE BREAKPOINT (iPhone 12 Mini 375px, landscape phones, up to 640px) ── */
+  @media (max-width: 640px), (max-height: 480px) {
     :root {
-      --site-font-size: clamp(1.05rem, 4.5vw, 1.35rem);
+      --site-font-size: clamp(1.05rem, 3.8vw, 1.35rem);
     }
 
     .top-left {
@@ -1503,7 +1502,7 @@ const initialAge = computeAgeString();
     }
 
     .top-right {
-      top: calc(32px + env(safe-area-inset-top, 0px));
+      top: calc(30px + env(safe-area-inset-top, 0px));
       left: 14px;
       right: 14px;
     }
@@ -1518,9 +1517,9 @@ const initialAge = computeAgeString();
 
     .nav-list a,
     .nav-btn {
-      font-size: clamp(0.95rem, 4.1vw, 1.15rem);
+      font-size: clamp(0.95rem, 3.6vw, 1.15rem);
       text-align: left;
-      min-height: 36px;
+      min-height: 44px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -1565,7 +1564,8 @@ const initialAge = computeAgeString();
     }
 
     .action-btn {
-      min-height: 24px;
+      min-height: 44px;
+      padding: 0 4px;
       display: inline-flex;
       align-items: center;
     }
@@ -1591,7 +1591,7 @@ const initialAge = computeAgeString();
     .cv-pill-btn {
       padding: 7px 12px;
       font-size: 0.78rem;
-      min-height: 38px;
+      min-height: 44px;
     }
   }
 </style>

@@ -1229,32 +1229,45 @@ import { ORT_SCRIPT_URL } from '../lib/nextwbc/onnx-backend';
   }
 
   /* ── SMALL MOBILE BREAKPOINT (iPhone 12 Mini 375px & up to 640px) ── */
-  @media (max-width: 640px) {
+  @media (max-width: 640px), (max-height: 480px) {
     :root {
       --site-font-size: clamp(1.02rem, 4.3vw, 1.25rem);
     }
 
+    body::before {
+      height: calc(88px + env(safe-area-inset-top, 0px));
+    }
+
     .top-left {
-      top: calc(12px + env(safe-area-inset-top, 0px));
+      top: calc(10px + env(safe-area-inset-top, 0px));
       left: 14px;
     }
 
     .top-right {
-      top: calc(10px + env(safe-area-inset-top, 0px));
+      top: calc(32px + env(safe-area-inset-top, 0px));
+      left: 14px;
       right: 14px;
     }
 
     .nav-list {
-      gap: 4px;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 14px;
     }
 
     .nav-list a {
       font-size: clamp(0.92rem, 3.9vw, 1.1rem);
-      padding: 2px 0;
+      text-align: left;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      padding: 0;
     }
 
     .demo-stage {
-      padding: calc(68px + env(safe-area-inset-top, 0px)) 12px calc(54px + env(safe-area-inset-bottom, 0px));
+      padding: calc(84px + env(safe-area-inset-top, 0px)) 12px calc(54px + env(safe-area-inset-bottom, 0px));
     }
 
     .stage-idle {
