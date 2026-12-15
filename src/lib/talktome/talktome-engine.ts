@@ -47,15 +47,15 @@ export const MODEL_CONFIGS: Record<Talk2MeModelId, Talk2MeModelSpec> = {
     id: 'robyn-immediately',
     label: 'Talk2Me, Robyn (Immediately)',
     basePath: '/Talk2Me/talktome-robyn-immediately',
-    tokenizerJsonUrl: 'https://huggingface.co/badgaitintin/Talk2Me/resolve/main/tokenizer.json',
-    causalOnnxUrl: '/Talk2Me/talktome-robyn-immediately/talk2me_sft_int8.onnx',
-    defaultCtxLen: 1072,
-    defaultTgtLen: 64,
-    defaultDModel: 384,
-    defaultKSem: 64,
-    defaultMEnt: 4,
-    defaultVocabSize: 30524,
-    approxSizeMb: 23.5,
+    tokenizerJsonUrl: '/Talk2Me/talktome-robyn-immediately/robyn-i-tokenizer.json',
+    causalOnnxUrl: '/Talk2Me/talktome-robyn-immediately/robyn-i-sft-int8.onnx',
+    defaultCtxLen: 1024,
+    defaultTgtLen: 48,
+    defaultDModel: 256,
+    defaultKSem: 0,
+    defaultMEnt: 0,
+    defaultVocabSize: 8192,
+    approxSizeMb: 16.4,
     fixedPrefix: false,
   },
 };
@@ -107,15 +107,19 @@ export interface GenerateResult {
 
 export type ProgressCallback = (progressPct: number, statusText: string) => void;
 
-interface WordPieceVocab {
-  tokenToId: Map<string, number>;
-  idToToken: string[];
-  clsId: number;
-  sepId: number;
-  padId: number;
-  unkId: number;
-  userId: number;
-  botId: number;
+export interface ByteLevelBpeVocab {
+  readonly tokenToId: Map<string, number>;
+  readonly idToToken: string[];
+  readonly bpeRanks: Map<string, number>;
+  readonly byteEncoder: Map<number, string>;
+  readonly byteDecoder: Map<string, number>;
+  readonly bpeCache: Map<string, string[]>;
+  readonly padId: number;
+  readonly unkId: number;
+  readonly bosId: number;
+  readonly eosId: number;
+  readonly userId: number;
+  readonly botId: number;
 }
 
 function getOrt(): OrtGlobal {
@@ -167,7 +171,34 @@ async function fetchBufferWithProgress(
   return merged.buffer;
 }
 
-function buildWordPieceVocab(raw: Record<string, unknown>): WordPieceVocab {
+const GPT2_PRETOKENIZE_RE =
+  /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+
+function buildByteMaps(): { byteEncoder: Map<number, string>; byteDecoder: Map<string, number> } {
+  const bs: number[] = [];
+  for (let b = 33; b <= 126; b++) bs.push(b);
+  for (let b = 161; b <= 172; b++) bs.push(b);
+  for (let b = 174; b <= 255; b++) bs.push(b);
+  const cs = [...bs];
+  let n = 0;
+  for (let b = 0; b < 256; b++) {
+    if (!bs.includes(b)) {
+      bs.push(b);
+      cs.push(256 + n);
+      n += 1;
+    }
+  }
+  const byteEncoder = new Map<number, string>();
+  const byteDecoder = new Map<string, number>();
+  for (let i = 0; i < bs.length; i++) {
+    const ch = String.fromCharCode(cs[i]);
+    byteEncoder.set(bs[i], ch);
+    byteDecoder.set(ch, bs[i]);
+  }
+  return { byteEncoder, byteDecoder };
+}
+
+export function buildByteLevelBpeVocab(raw: Record<string, unknown>): ByteLevelBpeVocab {
   const modelObj = (raw.model as Record<string, unknown>) ?? {};
   const vocabObj = (modelObj.vocab as Record<string, number>) ?? {};
   const tokenToId = new Map<string, number>(Object.entries(vocabObj));
@@ -187,96 +218,122 @@ function buildWordPieceVocab(raw: Record<string, unknown>): WordPieceVocab {
     if (id >= 0 && id < idToToken.length) idToToken[id] = tok;
   }
 
+  const rawMerges = Array.isArray(modelObj.merges) ? modelObj.merges : [];
+  const bpeRanks = new Map<string, number>();
+  rawMerges.forEach((m, idx) => {
+    const key = Array.isArray(m) ? `${m[0]} ${m[1]}` : String(m);
+    bpeRanks.set(key, idx);
+  });
+
+  const { byteEncoder, byteDecoder } = buildByteMaps();
+
   return {
     tokenToId,
     idToToken,
-    padId: tokenToId.get('[PAD]') ?? 0,
-    unkId: tokenToId.get('[UNK]') ?? 100,
-    clsId: tokenToId.get('[CLS]') ?? 101,
-    sepId: tokenToId.get('[SEP]') ?? 102,
-    userId: tokenToId.get('<user>') ?? 30522,
-    botId: tokenToId.get('<bot>') ?? 30523,
+    bpeRanks,
+    byteEncoder,
+    byteDecoder,
+    bpeCache: new Map(),
+    padId: tokenToId.get('<pad>') ?? 0,
+    unkId: tokenToId.get('<unk>') ?? 1,
+    bosId: tokenToId.get('<s>') ?? 2,
+    eosId: tokenToId.get('</s>') ?? tokenToId.get('<eos>') ?? 3,
+    userId: tokenToId.get('<user>') ?? 4,
+    botId: tokenToId.get('<bot>') ?? 5,
   };
 }
 
-function encodeWordPieceText(text: string, wp: WordPieceVocab): number[] {
-  const lower = text.toLowerCase();
-  const words = lower.match(/[a-z0-9]+|[^\sa-z0-9]/g) ?? [];
+function applyBpeMerge(token: string, bpe: ByteLevelBpeVocab): string[] {
+  const cached = bpe.bpeCache.get(token);
+  if (cached) return cached;
+
+  let word = Array.from(token);
+  if (word.length <= 1) {
+    bpe.bpeCache.set(token, word);
+    return word;
+  }
+
+  while (word.length > 1) {
+    let bestPair: [string, string] | null = null;
+    let bestRank = Infinity;
+    for (let i = 0; i < word.length - 1; i++) {
+      const rank = bpe.bpeRanks.get(`${word[i]} ${word[i + 1]}`);
+      if (rank !== undefined && rank < bestRank) {
+        bestRank = rank;
+        bestPair = [word[i], word[i + 1]];
+      }
+    }
+    if (!bestPair) break;
+
+    const [first, second] = bestPair;
+    const nextWord: string[] = [];
+    let i = 0;
+    while (i < word.length) {
+      if (i < word.length - 1 && word[i] === first && word[i + 1] === second) {
+        nextWord.push(first + second);
+        i += 2;
+      } else {
+        nextWord.push(word[i]);
+        i += 1;
+      }
+    }
+    word = nextWord;
+  }
+
+  bpe.bpeCache.set(token, word);
+  return word;
+}
+
+export function encodeByteLevelBpeText(text: string, bpe: ByteLevelBpeVocab): number[] {
+  const utf8 = new TextEncoder();
+  const matches = text.match(GPT2_PRETOKENIZE_RE) ?? [];
   const ids: number[] = [];
 
-  for (const word of words) {
-    if (wp.tokenToId.has(word)) {
-      ids.push(wp.tokenToId.get(word)!);
-      continue;
+  for (const chunk of matches) {
+    const bytes = utf8.encode(chunk);
+    let encodedChars = '';
+    for (const byte of bytes) {
+      encodedChars += bpe.byteEncoder.get(byte) ?? '';
     }
-    let start = 0;
-    let isBad = false;
-    const subIds: number[] = [];
-    while (start < word.length) {
-      let end = word.length;
-      let curSubId: number | undefined;
-      while (start < end) {
-        const substr = (start > 0 ? '##' : '') + word.slice(start, end);
-        const found = wp.tokenToId.get(substr);
-        if (found !== undefined) {
-          curSubId = found;
-          break;
-        }
-        end -= 1;
-      }
-      if (curSubId === undefined) {
-        isBad = true;
-        break;
-      }
-      subIds.push(curSubId);
-      start = end;
-    }
-    if (isBad) {
-      ids.push(wp.unkId);
-    } else {
-      ids.push(...subIds);
+    for (const piece of applyBpeMerge(encodedChars, bpe)) {
+      ids.push(bpe.tokenToId.get(piece) ?? bpe.unkId);
     }
   }
   return ids;
 }
 
-function encodeTalk2MeCausalTurns(turns: readonly DialogueTurn[], wp: WordPieceVocab, maxLen: number): bigint[] {
-  const ids: number[] = [wp.clsId];
+export function encodePyramidTurns(
+  turns: readonly DialogueTurn[],
+  bpe: ByteLevelBpeVocab,
+  maxCtxLen: number
+): bigint[] {
+  const ids: number[] = [bpe.bosId];
   for (const t of turns) {
-    const roleTok = t.role === 'user' ? wp.userId : wp.botId;
-    ids.push(roleTok, ...encodeWordPieceText(t.text, wp));
+    const roleTok = t.role === 'user' ? bpe.userId : bpe.botId;
+    ids.push(roleTok, ...encodeByteLevelBpeText(t.text, bpe), bpe.eosId);
   }
-  ids.push(wp.botId);
+  ids.push(bpe.botId);
 
-  if (ids.length > maxLen) {
-    const tail = ids.slice(ids.length - (maxLen - 1));
-    return [wp.clsId, ...tail].map(BigInt);
+  if (ids.length > maxCtxLen) {
+    const tail = ids.slice(ids.length - (maxCtxLen - 1));
+    return [bpe.bosId, ...tail].map(BigInt);
   }
   return ids.map(BigInt);
 }
 
-function decodeWordPieceIds(ids: readonly number[], wp: WordPieceVocab): string {
-  const parts: string[] = [];
+export function decodeByteLevelBpeIds(ids: readonly number[], bpe: ByteLevelBpeVocab): string {
+  const specialSet = new Set([bpe.padId, bpe.unkId, bpe.bosId, bpe.eosId, bpe.userId, bpe.botId]);
+  const bytes: number[] = [];
   for (const id of ids) {
-    if (id === wp.padId || id === wp.clsId || id === wp.sepId || id === wp.userId || id === wp.botId) {
-      continue;
-    }
-    const tok = wp.idToToken[id] ?? '';
-    if (!tok) continue;
-    if (tok.startsWith('##')) {
-      if (parts.length > 0) {
-        parts[parts.length - 1] += tok.slice(2);
-      } else {
-        parts.push(tok.slice(2));
-      }
-    } else {
-      parts.push(tok);
+    if (specialSet.has(id)) continue;
+    const tok = bpe.idToToken[id] ?? '';
+    for (const ch of tok) {
+      const b = bpe.byteDecoder.get(ch);
+      if (b !== undefined) bytes.push(b);
     }
   }
-  return parts
-    .join(' ')
-    .replace(/\s+([.,!?;:])/g, '$1')
-    .replace(/\b(i|you|we|they|he|she|it|that|what|who|where|how|don|didn|doesn|won|wouldn|couldn|shouldn|isn|aren|wasn|weren|haven|hasn|hadn|can)\s+'\s*(m|re|ve|ll|d|s|t)\b/gi, "$1'$2")
+  return new TextDecoder('utf-8', { fatal: false })
+    .decode(new Uint8Array(bytes))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -389,7 +446,7 @@ function pickNum(obj: Record<string, unknown>, keys: string[], fallback: number)
 export class Talk2MeEngine {
   readonly modelId: Talk2MeModelId;
   private tokenizer: Talk2MeTokenizer | null = null;
-  private wpVocab: WordPieceVocab | null = null;
+  private bpeVocab: ByteLevelBpeVocab | null = null;
   private encSession: OrtSession | null = null;
   private decSession: OrtSession | null = null;
   private causalSession: OrtSession | null = null;
@@ -409,7 +466,7 @@ export class Talk2MeEngine {
 
   get isReady(): boolean {
     if (this.isCausalSingleFile) {
-      return Boolean(this.wpVocab && this.causalSession);
+      return Boolean(this.bpeVocab && this.causalSession);
     }
     return Boolean(this.tokenizer && this.encSession && this.decSession);
   }
@@ -482,7 +539,7 @@ export class Talk2MeEngine {
             throw new Error(`Failed to fetch tokenizer (${tokRes.status})`);
           }
           const tokJson = (await tokRes.json()) as Record<string, unknown>;
-          this.wpVocab = buildWordPieceVocab(tokJson);
+          this.bpeVocab = buildByteLevelBpeVocab(tokJson);
 
           onProgress?.(12, 'downloading model…');
           const modelBuf = await fetchBufferWithProgress(this.spec.causalOnnxUrl, (loaded, total) => {
@@ -543,24 +600,37 @@ export class Talk2MeEngine {
     t0: number
   ): Promise<GenerateResult> {
     const ort = getOrt();
-    const wp = this.wpVocab!;
+    const bpe = this.bpeVocab!;
     const session = this.causalSession!;
     const maxCtx = this.spec.defaultCtxLen;
     const maxNewTokens = this.spec.defaultTgtLen;
+    const maxSeqLen = maxCtx + maxNewTokens;
 
-    const seqIds = encodeTalk2MeCausalTurns(turns, wp, maxCtx);
+    const seqIds = encodePyramidTurns(turns, bpe, maxCtx);
     const ctxTokenCount = seqIds.length;
-    const inputName = session.inputNames?.[0] ?? 'input_ids';
+    const inputNames = session.inputNames ?? ['input_ids'];
+    const inputName = inputNames[0] ?? 'input_ids';
+    const hasAttnMask = inputNames.includes('attention_mask');
     const outputName = session.outputNames?.[0] ?? 'logits';
 
-    const blockedIds = [wp.padId, wp.unkId, wp.clsId, wp.botId];
+    const blockedIds = [bpe.padId, bpe.unkId, bpe.bosId, bpe.userId, bpe.botId];
     const generated: number[] = [];
     const bannedTrigrams = new Set<string>();
 
     for (let step = 0; step < maxNewTokens; step++) {
-      const windowIds = seqIds.slice(-maxCtx);
-      const tensor = new ort.Tensor('int64', BigInt64Array.from(windowIds), [1, windowIds.length]);
-      const out = await session.run({ [inputName]: tensor });
+      const windowIds = seqIds.slice(-maxSeqLen);
+      const feeds: Record<string, OrtTensor> = {
+        [inputName]: new ort.Tensor('int64', BigInt64Array.from(windowIds), [1, windowIds.length]),
+      };
+      if (hasAttnMask) {
+        feeds.attention_mask = new ort.Tensor(
+          'int64',
+          new BigInt64Array(windowIds.length).fill(1n),
+          [1, windowIds.length]
+        );
+      }
+
+      const out = await session.run(feeds);
       const logitsTensor = out[outputName] ?? Object.values(out)[0];
       const rawData = logitsTensor.data as Float32Array;
       const vocabSize = logitsTensor.dims[logitsTensor.dims.length - 1];
@@ -572,11 +642,18 @@ export class Talk2MeEngine {
         blockedIds,
         generated,
         options,
-        wp.idToToken,
+        bpe.idToToken,
         bannedTrigrams
       );
 
-      if (nextId === wp.sepId || nextId === wp.userId || nextId === wp.padId) break;
+      if (
+        nextId === bpe.eosId ||
+        nextId === bpe.userId ||
+        nextId === bpe.padId ||
+        nextId === bpe.bosId
+      ) {
+        break;
+      }
 
       generated.push(nextId);
       seqIds.push(BigInt(nextId));
@@ -587,12 +664,12 @@ export class Talk2MeEngine {
       }
 
       if (options.onToken) {
-        const partial = decodeWordPieceIds(generated, wp);
+        const partial = decodeByteLevelBpeIds(generated, bpe);
         options.onToken(cleanRobynChatOutput(partial));
       }
     }
 
-    const replyText = cleanRobynChatOutput(decodeWordPieceIds(generated, wp));
+    const replyText = cleanRobynChatOutput(decodeByteLevelBpeIds(generated, bpe));
     return {
       replyText,
       entities: [],
